@@ -1,8 +1,9 @@
 // Lekcja 9: npm run briefing:test – wywołuje GET /api/cron/morning na http://localhost:3000
-// z sekretem CRON_SECRET z .env.local (wbudowane process.loadEnvFile, bez bibliotek). Sekretu NIE wypisuje.
+// npm run briefing:prod – to samo na adresie aplikacji z APP_URL w .env.local (Vercel).
+// Sekret CRON_SECRET z .env.local (wbudowane process.loadEnvFile, bez bibliotek) – tylko w nagłówku, NIE wypisuje go.
 import { fileURLToPath } from "node:url";
 
-const URL_BRIEFING = "http://localhost:3000/api/cron/morning";
+const PROD = process.argv.includes("--prod");
 
 try {
   process.loadEnvFile(fileURLToPath(new URL("../.env.local", import.meta.url)));
@@ -16,12 +17,24 @@ if (!secret) {
   process.exit(1);
 }
 
+let base = "http://localhost:3000";
+if (PROD) {
+  const appUrl = (process.env.APP_URL ?? "").trim().replace(/\/+$/, "");
+  if (!/^https:\/\/[^\s/?#]+$/i.test(appUrl)) {
+    console.log("❌ W pliku .env.local brakuje APP_URL (adres aplikacji na Vercel, np. APP_URL=https://twoja-aplikacja.vercel.app).");
+    process.exit(1);
+  }
+  base = appUrl;
+}
+const URL_BRIEFING = `${base}/api/cron/morning`;
+
 console.log(`Wywołuję ${URL_BRIEFING} (sekret z .env.local, nie wypisuję go)… To może potrwać do minuty.`);
 let response;
 try {
   response = await fetch(URL_BRIEFING, { headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(90_000) });
 } catch (error) {
   if (error?.name === "TimeoutError") console.log("❌ Serwer nie odpowiedział w ciągu 90 sekund.");
+  else if (PROD) console.log(`❌ Aplikacja nie odpowiada na ${base}. Sprawdź APP_URL i czy wdrożenie na Vercel się zakończyło.`);
   else console.log("❌ Serwer nie odpowiada na http://localhost:3000. Uruchom w oknie serwera: npm run dev");
   process.exit(1);
 }
@@ -36,7 +49,7 @@ try {
 }
 if (body?.ok) {
   const icon = body.status === "ok" ? "✅" : "⚠️";
-  console.log(`${icon} Briefing zapisany (id ${body.id}, ${body.created_at}), status: ${body.status}\n`);
+  console.log(`${icon} Briefing zapisany (id ${body.id}, ${body.created_at}), status: ${body.status}, wyzwalacz: ${body.trigger_type}\n`);
   console.log(body.content);
 } else {
   if (body?.status) console.log(`Status briefingu: ${body.status} (zapisany wiersz id ${body.id})`);

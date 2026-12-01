@@ -5,7 +5,7 @@ import { getNews, parseNewsRss, newsRssUrl } from "../lib/amber-tools-api.ts";
 import {
   BRIEFING_TOPICS, BRIEFING_CITY, BRIEFING_MESSAGES, isAuthorizedBearer, missingBriefingEnv,
   createBriefing, createCronHandler, buildBriefingContent, briefingDataForModel, stripLinks,
-  inventedNumbers, collectBriefingData, briefingStatus, BRIEFING_POSTCODE,
+  inventedNumbers, collectBriefingData, briefingStatus, BRIEFING_POSTCODE, triggerFromRequest,
 } from "../lib/amber-briefing.ts";
 
 let ok = 0, bad = 0;
@@ -151,10 +151,28 @@ check("Odpowiedź bez pamięci podręcznej (no-store)", res.headers.get("cache-c
 res = await handler({ buildDeps: () => baseDeps({ summarize: async () => { throw new Error(); } }) })(req("Bearer sekret-testowy"));
 check("Briefing nie powstał → 502 z komunikatem", res.status === 502 && (await res.json()).komunikat === BRIEFING_MESSAGES.modelFailed);
 
+// Warsztat 2: wyzwalacz w endpoincie z nagłówka Vercel Cron
+saved.length = 0;
+const hNoType = createCronHandler({ getSecret: () => "sekret-testowy", getEnv: () => env, log: () => {}, buildDeps: () => baseDeps() });
+res = await hNoType(new Request("http://localhost/api/cron/morning", { headers: { Authorization: "Bearer sekret-testowy", "x-vercel-cron-schedule": "0 5 * * *" } }));
+const cronBody = await res.json();
+check("Endpoint: z nagłówkiem x-vercel-cron-schedule zapisuje „cron”", res.status === 200 && saved[0]?.trigger_type === "cron" && cronBody.trigger_type === "cron");
+saved.length = 0;
+res = await hNoType(req("Bearer sekret-testowy"));
+check("Endpoint: bez nagłówka cron zapisuje „ręcznie”", res.status === 200 && saved[0]?.trigger_type === "ręcznie");
+saved.length = 0;
+res = await hNoType(new Request("http://localhost/api/cron/morning", { headers: { "x-vercel-cron-schedule": "0 5 * * *" } }));
+check("Endpoint: sam nagłówek cron bez sekretu → 401", res.status === 401 && saved.length === 0);
+
 // --- pliki
 const route = read("app/api/cron/morning/route.ts");
 check("Endpoint: GET, force-dynamic, maxDuration 70", /export async function GET/.test(route) && route.includes('dynamic = "force-dynamic"') && route.includes("maxDuration = 70"));
-check("Endpoint: sekret z CRON_SECRET, trigger cron", route.includes("process.env.CRON_SECRET") && route.includes('triggerType: "cron"'));
+check("Endpoint: sekret z CRON_SECRET, wyzwalacz z nagłówka", route.includes("process.env.CRON_SECRET") && !route.includes("triggerType:"));
+check("Wyzwalacz: x-vercel-cron-schedule → cron, brak → ręcznie",
+  triggerFromRequest(new Request("http://x", { headers: { "x-vercel-cron-schedule": "0 5 * * *" } })) === "cron" && triggerFromRequest(new Request("http://x")) === "ręcznie");
+const vj = JSON.parse(read("vercel.json"));
+check("vercel.json: jeden cron /api/cron/morning, 0 5 * * *", Array.isArray(vj.crons) && vj.crons.length === 1 && vj.crons[0].path === "/api/cron/morning" && vj.crons[0].schedule === "0 5 * * *");
+check("package.json: briefing:prod", JSON.parse(read("package.json")).scripts["briefing:prod"] === "node scripts/briefing-test.mjs --prod");
 check("Endpoint: włamania z narzędzia lekcji 4 (getCrimeStats + checkArea)", route.includes("getCrimeStats({ kodPocztowy }, {}, { areaCheck: checkArea })"));
 check("Bez wyszukiwania przez model w briefingu", !read("lib/amber-briefing.ts").includes("webSearch") && !route.includes("webSearch"));
 check("Model briefingu: OPENROUTER_BRIEFING_MODEL albo model czatu", /OPENROUTER_BRIEFING_MODEL \|\| process\.env\.OPENROUTER_MODEL/.test(read("lib/model.ts")));

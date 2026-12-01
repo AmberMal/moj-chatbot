@@ -378,11 +378,18 @@ export async function createBriefing(deps: BriefingDeps, triggerType: TriggerTyp
 // ---------------------------------------------------------------------------
 // 4. Endpoint automatu (cron): NAJPIERW sekret (inaczej 401), potem konfiguracja, dopiero potem dane i model.
 // ---------------------------------------------------------------------------
+// Warsztat 2: Vercel Cron wywołuje endpoint GET-em i sam dodaje nagłówki Authorization (CRON_SECRET)
+// oraz x-vercel-cron-schedule. Ten drugi = wywołanie z harmonogramu („cron”), jego brak = „ręcznie”.
+export function triggerFromRequest(req: Request): TriggerType {
+  return req.headers.has("x-vercel-cron-schedule") ? "cron" : "ręcznie";
+}
+
 export type CronHandlerDeps = {
   getSecret: () => string | undefined;
   getEnv: () => Record<string, string | undefined>;
   buildDeps: (abortSignal: AbortSignal) => Omit<BriefingDeps, "abortSignal"> | null;
-  triggerType: TriggerType;
+  // Brak = wyzwalacz z nagłówków (triggerFromRequest).
+  triggerType?: TriggerType;
   timeoutMs?: number;
   log?: (message: string) => void;
 };
@@ -400,6 +407,7 @@ export function createCronHandler(deps: CronHandlerDeps) {
     if (!isAuthorizedBearer(req.headers.get("authorization"), deps.getSecret())) {
       return json({ ok: false, komunikat: BRIEFING_MESSAGES.unauthorized }, 401);
     }
+    const trigger = deps.triggerType ?? triggerFromRequest(req);
     const missing = missingBriefingEnv(deps.getEnv());
     if (missing.length > 0) return json({ ok: false, komunikat: BRIEFING_MESSAGES.missingEnv(missing) }, 500);
 
@@ -408,12 +416,12 @@ export function createCronHandler(deps: CronHandlerDeps) {
     try {
       const built = deps.buildDeps(controller.signal);
       if (!built) return json({ ok: false, komunikat: BRIEFING_MESSAGES.missingEnv(["OPENROUTER_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY"]) }, 500);
-      const result = await createBriefing({ ...built, abortSignal: controller.signal }, deps.triggerType);
+      const result = await createBriefing({ ...built, abortSignal: controller.signal }, trigger);
       if (!result.ok) {
-        log(`[Amber] briefing (${deps.triggerType}) nieudany: ${result.komunikat}`);
+        log(`[Amber] briefing (${trigger}) nieudany: ${result.komunikat}`);
         return json({ ok: false, komunikat: result.komunikat, ...(result.status ? { status: result.status, id: result.id } : {}) }, 502);
       }
-      return json({ ok: true, id: result.id, created_at: result.created_at, status: result.status, content: result.content });
+      return json({ ok: true, id: result.id, created_at: result.created_at, status: result.status, trigger_type: trigger, content: result.content });
     } finally {
       clearTimeout(timer);
     }
