@@ -85,6 +85,35 @@ export async function listBriefings(limit = 20): Promise<BriefingRow[]> {
   }));
 }
 
+// Lekcja 9 (W3 Dla szybkich): reakcje na webhook z numerem zdarzenia (event_id, unikalny indeks w bazie).
+// Tylko tabela briefings (klient z kluczem secret – patrz getSupabase).
+export async function findBriefingByEventId(eventId: string): Promise<{ id: number; created_at: string } | null> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  const { data, error } = await supabase.from("briefings").select("id, created_at").eq("event_id", eventId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { id: Number(data.id), created_at: String(data.created_at) } : null;
+}
+
+// Zapis reakcji. Gdy baza odrzuci powtórzony event_id (kod 23505 – np. dwa zdarzenia naraz) → duplicate, bez drugiego wpisu.
+export async function insertWebhookReaction(row: {
+  content: string;
+  status: string;
+  trigger_type: string;
+  sources: unknown;
+  event_id: string;
+}): Promise<{ duplicate: false; id: number; created_at: string } | { duplicate: true; id: number | null }> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  const { data, error } = await supabase.from("briefings").insert(row).select("id, created_at").single();
+  if (error?.code === "23505") {
+    const existing = await findBriefingByEventId(row.event_id).catch(() => null);
+    return { duplicate: true, id: existing?.id ?? null };
+  }
+  if (error || !data) throw new Error(error?.message ?? "Brak odpowiedzi z bazy.");
+  return { duplicate: false, id: Number(data.id), created_at: String(data.created_at) };
+}
+
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.
 export function createUserStores(userClient: SupabaseClient | null): {
   conversations: ConversationStore | null;

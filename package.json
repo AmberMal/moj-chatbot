@@ -10,7 +10,8 @@
     "briefing:prod": "node scripts/briefing-test.mjs --prod",
     "webhook:test": "node scripts/webhook-test.mjs",
     "webhook:test:bad-secret": "node scripts/webhook-test.mjs --bad-secret",
-    "webhook:test:bad-data": "node scripts/webhook-test.mjs --bad-data"
+    "webhook:test:bad-data": "node scripts/webhook-test.mjs --bad-data",
+    "webhook:test:google": "node scripts/webhook-test.mjs --google"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.163",
