@@ -115,6 +115,8 @@ const rInv = await createBriefing(baseDeps({ summarize: async () => "Jutro będz
 check("Liczba spoza danych → podsumowanie odrzucone, status częściowy", rInv.ok && rInv.status === "częściowy" && saved[0].sources.podsumowanie === null && rInv.content.includes("Podsumowanie AI odrzucone") && rInv.content.includes("25"));
 check("inventedNumbers: liczby z danych są OK", inventedNumbers("Od 10,6 do 13,8 stopni, EUR 4,4522, 1 grudnia, 3 wiadomości.", '{"minC":10.6,"maxC":13.8,"kursPLN":4.4522,"dzien":"2026-12-01"}').length === 0);
 check("inventedNumbers: wymyślona liczba wykryta", inventedNumbers("Kurs 4,50 zł.", '{"kursPLN":4.4522}').join() === "4,50");
+{ const d = briefingDataForModel(r1.sources); check("Dane dla modelu: wiadomości przed włamaniami, pogoda i kursy na końcu", d.indexOf('"wiadomosci"') < d.indexOf('"wlamania"') && d.indexOf('"wlamania"') < d.indexOf('"pogoda"') && d.indexOf('"pogoda"') < d.indexOf('"kursy"')); }
+check("Instrukcja: najpierw najważniejsza wiadomość, pogoda i kursy na końcu", /Zacznij od NAJWAŻNIEJSZEJ wiadomości/.test((await import("../lib/amber-briefing.ts")).BRIEFING_INSTRUCTIONS) && /Pogodę i kursy walut podaj NA KOŃCU/.test((await import("../lib/amber-briefing.ts")).BRIEFING_INSTRUCTIONS));
 check("Instrukcja: liczby dokładnie, nic nie dopowiadaj", /DOKŁADNIE tak, jak są w danych/.test((await import("../lib/amber-briefing.ts")).BRIEFING_INSTRUCTIONS));
 check("Braki trafiają też do danych modelu", briefingDataForModel(r2.sources).includes("braki"));
 
