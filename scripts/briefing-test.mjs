@@ -35,9 +35,11 @@ try {
   process.exit(1);
 }
 if (body?.ok) {
-  console.log(`✅ Briefing zapisany (id ${body.id}, ${body.created_at}):\n`);
+  const icon = body.status === "ok" ? "✅" : "⚠️";
+  console.log(`${icon} Briefing zapisany (id ${body.id}, ${body.created_at}), status: ${body.status}\n`);
   console.log(body.content);
 } else {
+  if (body?.status) console.log(`Status briefingu: ${body.status} (zapisany wiersz id ${body.id})`);
   console.log(`❌ ${body?.komunikat ?? "Nieznany błąd."}`);
   process.exit(1);
 }

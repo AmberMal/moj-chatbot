@@ -5,6 +5,7 @@ import { getNews, parseNewsRss, newsRssUrl } from "../lib/amber-tools-api.ts";
 import {
   BRIEFING_TOPICS, BRIEFING_CITY, BRIEFING_MESSAGES, isAuthorizedBearer, missingBriefingEnv,
   createBriefing, createCronHandler, buildBriefingContent, briefingDataForModel, stripLinks,
+  inventedNumbers, collectBriefingData, briefingStatus,
 } from "../lib/amber-briefing.ts";
 
 let ok = 0, bad = 0;
@@ -56,12 +57,18 @@ const baseDeps = (over = {}) => ({
   getCurrency: async (w) => rate(w, w === "EUR" ? 4.2345 : 3.9876),
   getNews: async () => newsOk,
   save: async (row) => { saved.push(row); return { id: 7, created_at: "2026-12-01T07:00:00Z" }; },
-  summarize: async (data) => { summarized = data; return "Dziś w Londynie pada. Zobacz https://zly.example/link dalej."; },
+  now: () => new Date("2026-12-01T07:00:00Z"),
+  summarize: async (data) => { summarized = data; return "Dziś w Londynie pada, od 3 do 8 stopni. Zobacz https://zly.example/link dalej."; },
   ...over,
 });
 const r1 = await createBriefing(baseDeps(), "cron");
-check("Briefing OK: zapis z status ok i trigger_type cron", r1.ok && saved.length === 1 && saved[0].status === "ok" && saved[0].trigger_type === "cron");
-check("Briefing: sources zapisane (pogoda, kursy, wiadomości)", saved[0].sources.pogoda.ok && saved[0].sources.kursy.length === 2 && saved[0].sources.wiadomosci.length === 3);
+check("Briefing OK: zapis z status ok i trigger_type cron", r1.ok && r1.status === "ok" && saved.length === 1 && saved[0].status === "ok" && saved[0].trigger_type === "cron");
+check("Briefing: dane osobno od podsumowania", saved[0].sources.dane.pogoda.ok && saved[0].sources.dane.kursy.length === 2 && saved[0].sources.dane.wiadomosci.length === 3 && saved[0].sources.podsumowanie.autor === "model AI" && !saved[0].sources.dane.podsumowanie);
+const z = saved[0].sources.zrodla;
+check("Metryczki: pogoda – Open-Meteo, dzień danych, godzina pobrania", z.some((m) => m.zrodlo === "Open-Meteo" && m.ok && m.dzienDanych === "2026-12-01" && m.pobrano === "2026-12-01T07:00:00.000Z"));
+check("Metryczki: kursy – NBP z datą kursu", z.filter((m) => m.zrodlo === "NBP" && m.dzienDanych === "2026-12-01").length === 2);
+check("Metryczki: oba kanały Google News", z.filter((m) => m.zrodlo === "Google News" && m.ok).length === 2);
+check("Treść: osobne części Podsumowanie (AI) i Dane źródłowe", r1.ok && r1.content.startsWith("Podsumowanie (AI):") && r1.content.includes("Dane źródłowe:") && r1.content.indexOf("Podsumowanie (AI):") < r1.content.indexOf("Dane źródłowe:"));
 check("Linki dopisuje kod – dokładnie z RSS", r1.ok && r1.content.includes("https://news.google.com/b") && r1.content.includes("https://news.google.com/c"));
 check("Link wpisany przez model usunięty", r1.ok && !r1.content.includes("zly.example"));
 check("Model dostaje dane bez linków", summarized.includes("<dane>") && !summarized.includes("news.google.com"));
@@ -69,8 +76,30 @@ check("Tematy: oba z wyboru Malwiny, miasto Londyn", BRIEFING_TOPICS.length === 
 check("Powtórzony link z dwóch tematów – raz", r1.ok && (r1.content.match(/news\.google\.com\/b/g) ?? []).length === 1);
 
 saved.length = 0;
-const r2 = await createBriefing(baseDeps({ getWeather: async () => ({ ok: false, komunikat: "Źródło nie odpowiada (Open-Meteo).", pobrano: "x" }), getNews: async () => ({ ...newsOk, wiadomosci: [] }) }), "cron");
-check("Brak pogody i wiadomości → briefing mówi wprost, czego brakuje", r2.ok && r2.content.includes("Czego dziś brakuje") && r2.content.includes("Open-Meteo") && r2.content.includes("brak wiadomości z ostatnich 7 dni"));
+const r2 = await createBriefing(baseDeps({ summarize: async () => "Dziś brak pogody i wiadomości.", getWeather: async () => ({ ok: false, komunikat: "Źródło nie odpowiada (Open-Meteo).", pobrano: "x" }), getNews: async () => ({ ...newsOk, wiadomosci: [] }) }), "cron");
+check("Brak pogody i wiadomości → status częściowy, mówi wprost, czego brakuje", r2.ok && r2.status === "częściowy" && saved[0].status === "częściowy" && r2.content.includes("Czego dziś brakuje") && r2.content.includes("Open-Meteo") && r2.content.includes("brak wiadomości z ostatnich 7 dni"));
+
+// Standard: kurs z poprzedniego dnia roboczego
+saved.length = 0;
+const rOld = await createBriefing(baseDeps({ summarize: async () => "Kurs EUR to 4,2345 zł.", getCurrency: async (w) => ({ ...rate(w, w === "EUR" ? 4.2345 : 3.9876), dataKursu: "2026-11-27" }), now: () => new Date("2026-11-30T07:00:00Z") }), "cron");
+check("Kurs z poprzedniego dnia roboczego → data i uwaga", rOld.ok && rOld.content.includes("kurs z 27.11.2026 (ostatni dzień roboczy z kursem NBP)") && saved[0].sources.zrodla.some((m) => m.zrodlo === "NBP" && /27\.11\.2026/.test(m.uwaga ?? "")));
+check("Uwaga o dacie kursu trafia do danych modelu", briefingDataForModel(rOld.sources).includes("ostatni dzień roboczy"));
+
+// Standard: żadne źródło nie odpowiada → wiersz „błąd”, bez modelu
+saved.length = 0;
+let modelCalls = 0;
+const down2 = { ok: false, komunikat: "Serwis nie odpowiada.", pobrano: "x" };
+const rErr = await createBriefing(baseDeps({ summarize: async () => { modelCalls++; return "x"; }, getWeather: async () => down2, getCurrency: async () => down2, getNews: async () => down2 }), "cron");
+check("Żadne źródło → status błąd, przyczyna zapisana, model NIE wywołany", !rErr.ok && rErr.status === "błąd" && saved.length === 1 && saved[0].status === "błąd" && saved[0].content.includes("Przyczyna") && saved[0].sources.podsumowanie === null && modelCalls === 0);
+check("Status: tylko wiadomości odpowiedziały → częściowy, nie błąd", briefingStatus(await collectBriefingData(baseDeps({ getWeather: async () => down2, getCurrency: async () => down2 }))) === "częściowy");
+
+// Standard: model wymyśla liczbę → podsumowanie odrzucone, status częściowy
+saved.length = 0;
+const rInv = await createBriefing(baseDeps({ summarize: async () => "Jutro będzie 25 stopni, a kurs EUR wzrośnie do 4,9." }), "cron");
+check("Liczba spoza danych → podsumowanie odrzucone, status częściowy", rInv.ok && rInv.status === "częściowy" && saved[0].sources.podsumowanie === null && rInv.content.includes("Podsumowanie AI odrzucone") && rInv.content.includes("25"));
+check("inventedNumbers: liczby z danych są OK", inventedNumbers("Od 10,6 do 13,8 stopni, EUR 4,4522, 1 grudnia, 3 wiadomości.", '{"minC":10.6,"maxC":13.8,"kursPLN":4.4522,"dzien":"2026-12-01"}').length === 0);
+check("inventedNumbers: wymyślona liczba wykryta", inventedNumbers("Kurs 4,50 zł.", '{"kursPLN":4.4522}').join() === "4,50");
+check("Instrukcja: liczby dokładnie, nic nie dopowiadaj", /DOKŁADNIE tak, jak są w danych/.test((await import("../lib/amber-briefing.ts")).BRIEFING_INSTRUCTIONS));
 check("Braki trafiają też do danych modelu", briefingDataForModel(r2.sources).includes("braki"));
 
 saved.length = 0;
@@ -102,7 +131,7 @@ const missBody = await res.json();
 check("Brak zmiennej → błąd z nazwą, bez wartości", res.status === 500 && missBody.komunikat.includes("SUPABASE_SECRET_KEY") && !missBody.komunikat.includes("sekret-testowy") && built === 0);
 res = await handler()(req("Bearer sekret-testowy"));
 const okBody = await res.json();
-check("Poprawny sekret → 200 i treść briefingu", res.status === 200 && okBody.ok && okBody.id === 7 && okBody.content.includes("news.google.com"));
+check("Poprawny sekret → 200, status i treść briefingu", res.status === 200 && okBody.ok && okBody.id === 7 && okBody.status === "ok" && okBody.content.includes("news.google.com"));
 check("Odpowiedź bez pamięci podręcznej (no-store)", res.headers.get("cache-control") === "no-store");
 res = await handler({ buildDeps: () => baseDeps({ summarize: async () => { throw new Error(); } }) })(req("Bearer sekret-testowy"));
 check("Briefing nie powstał → 502 z komunikatem", res.status === 502 && (await res.json()).komunikat === BRIEFING_MESSAGES.modelFailed);
@@ -120,6 +149,7 @@ check("baza.sql: definicja briefings", read("baza.sql").includes("create table i
 check("AGENTS.md: dwa wyjątki", read("AGENTS.md").includes("Tabela briefings korzysta z klucza secret") && read("AGENTS.md").includes("sprawdzają sekret zamiast zalogowanej osoby"));
 check("package.json: briefing:test", JSON.parse(read("package.json")).scripts["briefing:test"] === "node scripts/briefing-test.mjs");
 const script = read("scripts/briefing-test.mjs");
+check("Skrypt pokazuje status briefingu", script.includes("status: ${body.status}"));
 check("Skrypt: loadEnvFile, nie wypisuje sekretu", script.includes("process.loadEnvFile") && !/console\.log\([^)]*secret/.test(script));
 
 console.log(`\nWynik: ${ok} OK, ${bad} błędów`);
