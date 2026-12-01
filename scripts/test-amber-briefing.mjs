@@ -216,7 +216,9 @@ check("Endpoint: sekret z CRON_SECRET, wyzwalacz z nagłówka", route.includes("
 check("Wyzwalacz: x-vercel-cron-schedule → cron, brak → ręcznie",
   triggerFromRequest(new Request("http://x", { headers: { "x-vercel-cron-schedule": "0 5 * * *" } })) === "cron" && triggerFromRequest(new Request("http://x")) === "ręcznie");
 const vj = JSON.parse(read("vercel.json"));
-check("vercel.json: jeden cron /api/cron/morning, 0 5 * * *", Array.isArray(vj.crons) && vj.crons.length === 1 && vj.crons[0].path === "/api/cron/morning" && vj.crons[0].schedule === "0 5 * * *");
+check("vercel.json: jeden cron /api/cron/morning, soboty 7:00 UTC (0 7 * * 6)", Array.isArray(vj.crons) && vj.crons.length === 1 && vj.crons[0].path === "/api/cron/morning" && vj.crons[0].schedule === "0 7 * * 6");
+const [cMin, cHour, cDom, cMon, cDow] = vj.crons[0].schedule.split(" ");
+check("Harmonogram: najwyżej raz dziennie (jedna minuta i jedna godzina), dzień tygodnia cyfrą 0–6", /^\d+$/.test(cMin) && /^\d+$/.test(cHour) && /^[0-6](-[0-6])?(,[0-6])*$|^\*$/.test(cDow) && cDom === "*" && cMon === "*");
 check("package.json: briefing:prod", JSON.parse(read("package.json")).scripts["briefing:prod"] === "node scripts/briefing-test.mjs --prod");
 check("Endpoint: włamania z narzędzia lekcji 4 (getCrimeStats + checkArea)", route.includes("getCrimeStats({ kodPocztowy }, {}, { areaCheck: checkArea })"));
 check("Bez wyszukiwania przez model w briefingu", !read("lib/amber-briefing.ts").includes("webSearch") && !route.includes("webSearch"));

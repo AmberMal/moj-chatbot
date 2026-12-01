@@ -5,7 +5,8 @@ import { getBriefingModel } from "../../../../lib/model";
 import { findLatestCronBriefing, insertBriefing } from "../../../../lib/supabase";
 
 // Lekcja 9: poranny briefing uruchamiany przez Vercel Cron (GET z nagłówkiem Authorization: Bearer CRON_SECRET).
-// Harmonogram: vercel.json („0 5 * * *” = 5:00 UTC, raz dziennie; plan Hobby uruchamia w ciągu tej godziny).
+// Harmonogram: vercel.json („0 7 * * 6” = soboty o 7:00 UTC, czyli zimą 7:00 w Londynie, latem 8:00;
+// plan Hobby uruchamia w ciągu tej godziny, najwyżej raz dziennie). Dni tygodnia cyframi: 0 = niedziela … 6 = sobota.
 // NAJPIERW sekret – bez niego 401, zanim cokolwiek się uruchomi. Nic nie wysyła: zapis w tabeli briefings.
 // Za każdym razem wykonanie od nowa (bez pamięci podręcznej) – route handlery GET w Next 16 nie są cache'owane
 // domyślnie (node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md), a force-dynamic to potwierdza.
