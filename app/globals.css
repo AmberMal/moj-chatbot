@@ -970,20 +970,26 @@ h1 { margin: 0; font-size: 26px; }
   main.chat:has(> .messages) .toolbar-nav .logout { justify-content: center; text-align: center; }
 }
 
-/* Lekcja 9, Warsztat 3: strona /briefings – karty jak na innych podstronach, podgląd + „Pokaż całość” */
+/* Lekcja 9, Warsztat 3: strona /briefings – karty jak na innych podstronach; kliknięcie w kartę rozwija treść */
 .briefings-page .briefings-note { margin: 0; color: var(--muted, #666); font-size: 14px; }
 .briefing-list { list-style: none; margin: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; max-width: 760px; width: 100%; box-sizing: border-box; }
-.briefing-card { list-style: none; background: var(--sub-card); border-radius: 12px; padding: 12px 14px; }
+.briefing-card { list-style: none; background: var(--sub-card); border-radius: 12px; border: 1px solid transparent; transition: border-color .15s, background .15s; }
+.briefing-card:hover { border-color: var(--accent-hover); background: var(--accent-soft); }
+.briefing-details > summary { list-style: none; cursor: pointer; display: block; padding: 12px 14px; border-radius: 12px; }
+.briefing-details > summary::-webkit-details-marker { display: none; }
+.briefing-details > summary:focus-visible { outline: 2px solid var(--link, #1a5fb4); outline-offset: 2px; }
 .briefing-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .briefing-meta time { font-weight: 600; }
 .briefing-badge { background: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 .briefing-status-ok { background: #e3f4e5; }
-.briefing-status-partial { background: var(--accent-soft); }
+.briefing-status-partial { background: #fde9b0; }
 .briefing-status-error { background: #fbe3e3; }
-.briefing-preview { margin: 8px 0 4px; font-size: 14px; line-height: 1.5; }
-.briefing-details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--link, #1a5fb4); padding: 4px 0; }
-.briefing-details[open] summary { margin-bottom: 6px; }
-.briefing-content { font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; background: #fff; border-radius: 10px; padding: 10px 12px; }
+.briefing-preview { display: block; margin: 8px 0 4px; font-size: 14px; line-height: 1.5; }
+.briefing-toggle { display: block; font-size: 13px; font-weight: 600; color: var(--link, #1a5fb4); }
+.briefing-toggle::before { content: "▸ Pokaż całość"; }
+.briefing-details[open] .briefing-toggle::before { content: "▾ Zwiń"; }
+.briefing-details[open] .briefing-preview { display: none; }
+.briefing-content { font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; background: #fff; border-radius: 10px; padding: 10px 12px; margin: 0 14px 14px; }
 .briefing-gap { height: 8px; }
 .briefing-link { padding-left: 16px; }
 .briefing-link a { color: var(--link, #1a5fb4); font-size: 13px; }

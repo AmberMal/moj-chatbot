@@ -115,7 +115,15 @@ check("Linia z samym adresem → link (krótki napis)", cl.some((l) => l.kind ==
 check("Pusta linia → odstęp, zwykła → tekst", cl.some((l) => l.kind === "gap") && cl[0].kind === "text");
 check("Adres javascript: nie staje się linkiem", contentLines("javascript:alert(1)")[0].kind === "text");
 const pageV = read("app/briefings/page.tsx");
-check("/briefings: podgląd + „Pokaż całość” + link „otwórz artykuł” w nowej karcie", pageV.includes("briefingPreview(r.content)") && pageV.includes("<summary>Pokaż całość</summary>") && pageV.includes("otwórz artykuł") && pageV.includes('rel="noopener noreferrer"'));
+check("/briefings: kliknięcie w kartę (nagłówek + podgląd w <summary>) rozwija treść", /<summary>[\s\S]*formatBriefingTime[\s\S]*briefingPreview\(r\.content\)[\s\S]*<\/summary>/.test(pageV) && pageV.includes("otwórz artykuł") && pageV.includes('rel="noopener noreferrer"'));
+check("/briefings: etykieta wyzwalacza i status na każdej karcie", pageV.includes("TRIGGER_LABELS[r.trigger_type]") && pageV.includes("briefing-status-"));
+const css = read("app/globals.css");
+check("Style: „Pokaż całość” / „Zwiń”", css.includes('content: "▸ Pokaż całość"') && css.includes('content: "▾ Zwiń"'));
+const pkg = JSON.parse(read("package.json")).scripts;
+check("package.json: webhook:test:bad-secret i bad-data", pkg["webhook:test:bad-secret"] === "node scripts/webhook-test.mjs --bad-secret" && pkg["webhook:test:bad-data"] === "node scripts/webhook-test.mjs --bad-data");
+const ws = read("scripts/webhook-test.mjs");
+check("Skrypt: zły sekret nigdy nie jest prawdziwym ani nie jest wypisywany", ws.includes("const authSecret = BAD_SECRET ?") && !/console\.log\([^)]*authSecret/.test(ws));
+check("Skrypt: bad-data wysyła zdarzenie bez type", ws.includes("const { type: _pominiety, ...EVENT_NO_TYPE } = EVENT;"));
 
 console.log(`\nWynik: ${ok} OK, ${bad} błędów`);
 process.exit(bad ? 1 : 0);

@@ -9,7 +9,7 @@ import { listBriefings, type BriefingRow } from "../../lib/supabase";
 // Lekcja 9, Warsztat 3: wszystko, co agent zrobił sam (briefingi z harmonogramu, ręczne, reakcje na webhook).
 // Wpisy są WSPÓLNE – każda zalogowana osoba widzi to samo. Najpierw sesja (bez niej – strona logowania),
 // dopiero potem serwer czyta tabelę briefings połączeniem z kluczem secret (wyjątek opisany w AGENTS.md).
-// Karta: nagłówek + krótki podgląd; pełna treść po kliknięciu „Pokaż całość” (<details>, bez JavaScriptu).
+// Karta: nagłówek + krótki podgląd; kliknięcie w kartę rozwija pełną treść (<details>, bez JavaScriptu).
 export const dynamic = "force-dynamic";
 
 const TRIGGER_LABELS: Record<string, string> = { cron: "⏰ harmonogram", "ręcznie": "✋ ręcznie", webhook: "🔔 webhook" };
@@ -48,14 +48,17 @@ export default async function BriefingsPage() {
         <ul className="briefing-list">
           {rows.map((r) => (
             <li key={r.id} className="briefing-card">
-              <div className="briefing-meta">
-                <time dateTime={r.created_at}>{formatBriefingTime(r.created_at)}</time>
-                <span className="briefing-badge">{TRIGGER_LABELS[r.trigger_type] ?? r.trigger_type}</span>
-                <span className={`briefing-badge briefing-status-${statusClass(r.status)}`}>{r.status}</span>
-              </div>
-              <p className="briefing-preview">{briefingPreview(r.content)}</p>
+              {/* Standard W3: kliknięcie w kartę (nagłówek albo podgląd) rozwija pełną treść – <details>, bez JavaScriptu */}
               <details className="briefing-details">
-                <summary>Pokaż całość</summary>
+                <summary>
+                  <span className="briefing-meta">
+                    <time dateTime={r.created_at}>{formatBriefingTime(r.created_at)}</time>
+                    <span className="briefing-badge">{TRIGGER_LABELS[r.trigger_type] ?? r.trigger_type}</span>
+                    <span className={`briefing-badge briefing-status-${statusClass(r.status)}`}>{r.status}</span>
+                  </span>
+                  <span className="briefing-preview">{briefingPreview(r.content)}</span>
+                  <span className="briefing-toggle" aria-hidden="true" />
+                </summary>
                 <div className="briefing-content">
                   {contentLines(r.content).map((line, i) =>
                     line.kind === "gap" ? (
