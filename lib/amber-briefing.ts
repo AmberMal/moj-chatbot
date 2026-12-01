@@ -18,6 +18,9 @@ export const BRIEFING_TOPICS: { temat: string; jezyk: NonNullable<NewsInput["jez
   { temat: "fire and intruder alarms UK", jezyk: { hl: "en-GB", gl: "GB", ceid: "GB:en" } },
 ];
 export const BRIEFING_CITY = "Londyn";
+// Standard W2: czas w bazie zapisuje Supabase w UTC (created_at timestamptz); w treści i odpowiedzi – czas Londynu z dopiskiem strefy.
+export const BRIEFING_TIMEZONE = "Europe/London";
+export const BRIEFING_TIMEZONE_LABEL = "Londyn";
 export const BRIEFING_CURRENCIES = ["EUR", "USD"] as const;
 export const BRIEFING_NEWS_COUNT = 3;
 // Dla szybkich: włamania w okolicy – narzędzie „przestępczość” z lekcji 4 (data.police.uk). Kod pocztowy zmieniasz tutaj.
@@ -42,6 +45,7 @@ export const BRIEFING_MESSAGES = {
   timeout: "Tworzenie briefingu trwało dłużej niż minutę i zostało przerwane. Spróbuj ponownie.",
   modelFailed: "Model nie przygotował podsumowania briefingu. Briefing nie został zapisany – spróbuj ponownie.",
   saveFailed: "Nie udało się zapisać briefingu w bazie (tabela briefings). Spróbuj ponownie.",
+  alreadyExists: (id: number) => `Dzisiejszy briefing z harmonogramu już jest (id ${id}) – nie tworzę drugiego.`,
   noSources: "Briefing nie powstał: nie odpowiedziało żadne źródło danych. Zapisano wiersz ze statusem „błąd” i przyczyną.",
 } as const;
 
@@ -126,7 +130,7 @@ export type BriefingDeps = {
 
 export type BriefingResult =
   | { ok: true; id: number; created_at: string; status: "ok" | "częściowy"; content: string; sources: BriefingSources }
-  | { ok: false; komunikat: string; status?: "błąd"; id?: number };
+  | { ok: false; komunikat: string; status?: "błąd"; id?: number; created_at?: string };
 
 const fmtRate = (n: number) => n.toFixed(4).replace(".", ",");
 const fmtDay = (iso: string | null) => {
@@ -136,11 +140,33 @@ const fmtDay = (iso: string | null) => {
 };
 const fmtTime = (iso: string) => {
   try {
-    return new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+    return new Intl.DateTimeFormat("pl-PL", { timeZone: BRIEFING_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
   } catch {
     return iso;
   }
 };
+// Skrót strefy w danej chwili (zimą „GMT”, latem „BST”/„GMT+1”).
+function zoneName(iso: string): string {
+  try {
+    const part = new Intl.DateTimeFormat("en-GB", { timeZone: BRIEFING_TIMEZONE, timeZoneName: "short" })
+      .formatToParts(new Date(iso))
+      .find((p) => p.type === "timeZoneName");
+    return part?.value ?? BRIEFING_TIMEZONE;
+  } catch {
+    return BRIEFING_TIMEZONE;
+  }
+}
+// „05:12 (czas Londyn, GMT)” – godzina z dopiskiem strefy.
+export function fmtTimeZone(iso: string): string {
+  return `${fmtTime(iso)} (czas ${BRIEFING_TIMEZONE_LABEL}, ${zoneName(iso)})`;
+}
+// Data (YYYY-MM-DD) w strefie briefingu – do sprawdzania „dzisiejszego” crona.
+export function dateInBriefingZone(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: BRIEFING_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+}
+export function briefingHeader(iso: string): string {
+  return `Briefing z ${fmtDay(dateInBriefingZone(iso))}, ${fmtTimeZone(iso)}`;
+}
 // Dzisiejsza data (YYYY-MM-DD) w Warszawie – NBP publikuje kursy w dni robocze czasu polskiego.
 function todayWarsaw(now: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -277,21 +303,21 @@ export function buildSourcesSection(s: BriefingSources): string {
   const meta = (nazwa: string) => s.zrodla.find((z) => z.nazwa === nazwa);
   if (s.pogoda.ok) {
     const m = meta(`Pogoda – ${BRIEFING_CITY}`);
-    lines.push(`– Pogoda (${s.pogoda.miasto}, prognoza na ${fmtDay(s.pogoda.data)}): ${s.pogoda.opis}, ${s.pogoda.temperaturaMinC}–${s.pogoda.temperaturaMaxC}°C, opady ${s.pogoda.opadyMm} mm. Źródło: Open-Meteo, pobrano ${m ? fmtTime(m.pobrano) : "?"}.`);
+    lines.push(`– Pogoda (${s.pogoda.miasto}, prognoza na ${fmtDay(s.pogoda.data)}): ${s.pogoda.opis}, ${s.pogoda.temperaturaMinC}–${s.pogoda.temperaturaMaxC}°C, opady ${s.pogoda.opadyMm} mm. Źródło: Open-Meteo, pobrano ${m ? fmtTimeZone(m.pobrano) : "?"}.`);
   }
   s.kursy.forEach((k, i) => {
     if (!k.ok) return;
     const m = meta(`Kurs ${BRIEFING_CURRENCIES[i]}`);
-    lines.push(`– Kurs NBP: 1 ${k.kod} = ${fmtRate(k.kursPLN)} zł, kurs z ${fmtDay(k.dataKursu)}${m?.uwaga ? " (ostatni dzień roboczy z kursem NBP)" : ""}. Pobrano ${m ? fmtTime(m.pobrano) : "?"}.`);
+    lines.push(`– Kurs NBP: 1 ${k.kod} = ${fmtRate(k.kursPLN)} zł, kurs z ${fmtDay(k.dataKursu)}${m?.uwaga ? " (ostatni dzień roboczy z kursem NBP)" : ""}. Pobrano ${m ? fmtTimeZone(m.pobrano) : "?"}.`);
   });
   if (s.wlamania) {
     const m = s.zrodla.find((z) => z.zrodlo === "data.police.uk");
     const w = s.wlamania;
-    lines.push(`– Włamania w okolicy ${w.kodPocztowy}${w.obszar ? ` (${w.obszar})` : ""}, promień ${w.promien}, ${w.miesiacOpis}: ${w.wlamania} włamań, wszystkich zgłoszeń ${w.wszystkieZgloszenia}. Źródło: data.police.uk (dane publikowane z opóźnieniem), pobrano ${m ? fmtTime(m.pobrano) : "?"}.`);
+    lines.push(`– Włamania w okolicy ${w.kodPocztowy}${w.obszar ? ` (${w.obszar})` : ""}, promień ${w.promien}, ${w.miesiacOpis}: ${w.wlamania} włamań, wszystkich zgłoszeń ${w.wszystkieZgloszenia}. Źródło: data.police.uk (dane publikowane z opóźnieniem), pobrano ${m ? fmtTimeZone(m.pobrano) : "?"}.`);
   }
   if (s.wiadomosci.length > 0) {
     const m = s.zrodla.find((z) => z.zrodlo === "Google News" && z.ok);
-    lines.push("", `Wiadomości (Google News, ostatnie 7 dni, pobrano ${m ? fmtTime(m.pobrano) : "?"}):`);
+    lines.push("", `Wiadomości (Google News, ostatnie 7 dni, pobrano ${m ? fmtTimeZone(m.pobrano) : "?"}):`);
     s.wiadomosci.forEach((n, i) => lines.push(`${i + 1}. ${n.tytul} – ${n.serwis}, ${fmtDay(n.data.slice(0, 10))}`, `   ${n.link}`));
   }
   if (s.braki.length > 0) {
@@ -324,15 +350,16 @@ const stored = (s: BriefingSources, podsumowanie: string | null): StoredSources 
 });
 
 export async function createBriefing(deps: BriefingDeps, triggerType: TriggerType): Promise<BriefingResult> {
+  const startedAt = (deps.now ?? (() => new Date()))().toISOString();
   const sources = await collectBriefingData(deps);
   if (deps.abortSignal?.aborted) return { ok: false, komunikat: BRIEFING_MESSAGES.timeout };
 
   // Żadne źródło nie odpowiada → wiersz „błąd” z przyczyną, BEZ wywołania modelu.
   if (noSourceResponded(sources)) {
-    const content = buildErrorContent(sources);
+    const content = `${briefingHeader(startedAt)}\n\n${buildErrorContent(sources)}`;
     try {
       const saved = await deps.save({ content, status: "błąd", trigger_type: triggerType, sources: stored(sources, null) });
-      return { ok: false, status: "błąd", id: saved.id, komunikat: BRIEFING_MESSAGES.noSources };
+      return { ok: false, status: "błąd", id: saved.id, created_at: saved.created_at, komunikat: BRIEFING_MESSAGES.noSources };
     } catch {
       return { ok: false, komunikat: BRIEFING_MESSAGES.saveFailed };
     }
@@ -366,7 +393,7 @@ export async function createBriefing(deps: BriefingDeps, triggerType: TriggerTyp
     finalSummary = null;
   }
   const status = briefingStatus(sources, invented.length > 0) as "ok" | "częściowy";
-  const content = buildBriefingContent(finalSummary, sources);
+  const content = `${briefingHeader(startedAt)}\n\n${buildBriefingContent(finalSummary, sources)}`;
   try {
     const saved = await deps.save({ content, status, trigger_type: triggerType, sources: stored(sources, finalSummary) });
     return { ok: true, id: saved.id, created_at: saved.created_at, status, content, sources };
@@ -390,6 +417,9 @@ export type CronHandlerDeps = {
   buildDeps: (abortSignal: AbortSignal) => Omit<BriefingDeps, "abortSignal"> | null;
   // Brak = wyzwalacz z nagłówków (triggerFromRequest).
   triggerType?: TriggerType;
+  // Standard W2: ostatni briefing z wyzwalaczem „cron” (null = brak). Brak funkcji = bez sprawdzania.
+  findLatestCron?: () => Promise<{ id: number; created_at: string; status: string } | null>;
+  now?: () => Date;
   timeoutMs?: number;
   log?: (message: string) => void;
 };
@@ -401,8 +431,14 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+// Krótkie podsumowanie do odpowiedzi i logów Vercel: „cron · ok · 05:12 (czas Londyn, GMT)”.
+export function briefingSummaryLine(trigger: TriggerType, status: string, iso: string): string {
+  return `${trigger} · ${status} · ${fmtTimeZone(iso)}`;
+}
+
 export function createCronHandler(deps: CronHandlerDeps) {
   const log = deps.log ?? ((m: string) => console.log(m));
+  const now = deps.now ?? (() => new Date());
   return async (req: Request): Promise<Response> => {
     if (!isAuthorizedBearer(req.headers.get("authorization"), deps.getSecret())) {
       return json({ ok: false, komunikat: BRIEFING_MESSAGES.unauthorized }, 401);
@@ -411,17 +447,36 @@ export function createCronHandler(deps: CronHandlerDeps) {
     const missing = missingBriefingEnv(deps.getEnv());
     if (missing.length > 0) return json({ ok: false, komunikat: BRIEFING_MESSAGES.missingEnv(missing) }, 500);
 
+    // Harmonogram bywa wywołany dwa razy: drugi „cron” tego samego dnia (czas Londynu) nie tworzy briefingu.
+    // Wywołania ręczne zawsze tworzą nowy.
+    if (trigger === "cron" && deps.findLatestCron) {
+      try {
+        const last = await deps.findLatestCron();
+        if (last && dateInBriefingZone(last.created_at) === dateInBriefingZone(now().toISOString())) {
+          const podsumowanie = `cron · już jest (id ${last.id}, ${last.status}) · ${fmtTimeZone(last.created_at)}`;
+          log(`[Amber] briefing: ${podsumowanie}`);
+          return json({ ok: true, juzJest: true, id: last.id, created_at: last.created_at, status: last.status, trigger_type: "cron", podsumowanie, komunikat: BRIEFING_MESSAGES.alreadyExists(last.id) });
+        }
+      } catch (error) {
+        // Nie udało się sprawdzić – lepiej ewentualny drugi briefing niż żaden.
+        log(`[Amber] briefing: nie udało się sprawdzić dzisiejszego crona: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? BRIEFING_TIMEOUT_MS);
     try {
       const built = deps.buildDeps(controller.signal);
       if (!built) return json({ ok: false, komunikat: BRIEFING_MESSAGES.missingEnv(["OPENROUTER_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY"]) }, 500);
-      const result = await createBriefing({ ...built, abortSignal: controller.signal }, trigger);
+      const result = await createBriefing({ now, ...built, abortSignal: controller.signal }, trigger);
       if (!result.ok) {
-        log(`[Amber] briefing (${trigger}) nieudany: ${result.komunikat}`);
-        return json({ ok: false, komunikat: result.komunikat, ...(result.status ? { status: result.status, id: result.id } : {}) }, 502);
+        const podsumowanie = briefingSummaryLine(trigger, result.status ?? "nie zapisano", result.created_at ?? now().toISOString());
+        log(`[Amber] briefing: ${podsumowanie} – ${result.komunikat}`);
+        return json({ ok: false, komunikat: result.komunikat, trigger_type: trigger, podsumowanie, ...(result.status ? { status: result.status, id: result.id } : {}) }, 502);
       }
-      return json({ ok: true, id: result.id, created_at: result.created_at, status: result.status, trigger_type: trigger, content: result.content });
+      const podsumowanie = briefingSummaryLine(trigger, result.status, result.created_at);
+      log(`[Amber] briefing: ${podsumowanie} (id ${result.id})`);
+      return json({ ok: true, id: result.id, created_at: result.created_at, status: result.status, trigger_type: trigger, podsumowanie, content: result.content });
     } finally {
       clearTimeout(timer);
     }

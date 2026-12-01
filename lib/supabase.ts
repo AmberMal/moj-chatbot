@@ -52,6 +52,22 @@ export async function insertBriefing(row: {
   return { id: Number(data.id), created_at: String(data.created_at) };
 }
 
+// Lekcja 9 (W2 Standard): ostatni briefing z harmonogramu – żeby drugi „cron” tego samego dnia nie tworzył kolejnego.
+// Tylko tabela briefings (klient z kluczem secret – patrz komentarz przy getSupabase).
+export async function findLatestCronBriefing(): Promise<{ id: number; created_at: string; status: string } | null> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  const { data, error } = await supabase
+    .from("briefings")
+    .select("id, created_at, status")
+    .eq("trigger_type", "cron")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { id: Number(data.id), created_at: String(data.created_at), status: String(data.status) } : null;
+}
+
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.
 export function createUserStores(userClient: SupabaseClient | null): {
   conversations: ConversationStore | null;

@@ -47,9 +47,12 @@ try {
   console.log("❌ Odpowiedź nie jest w formacie JSON.");
   process.exit(1);
 }
-if (body?.ok) {
+if (body?.podsumowanie) console.log(`Podsumowanie: ${body.podsumowanie}`);
+if (body?.ok && body.juzJest) {
+  console.log(`ℹ️ ${body.komunikat}`);
+} else if (body?.ok) {
   const icon = body.status === "ok" ? "✅" : "⚠️";
-  console.log(`${icon} Briefing zapisany (id ${body.id}, ${body.created_at}), status: ${body.status}, wyzwalacz: ${body.trigger_type}\n`);
+  console.log(`${icon} Briefing zapisany (id ${body.id}, w bazie UTC: ${body.created_at}), status: ${body.status}, wyzwalacz: ${body.trigger_type}\n`);
   console.log(body.content);
 } else {
   if (body?.status) console.log(`Status briefingu: ${body.status} (zapisany wiersz id ${body.id})`);

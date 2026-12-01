@@ -2,7 +2,7 @@ import { createCronHandler } from "../../../../lib/amber-briefing";
 import { getCrimeStats, getCurrency, getNews, getWeather } from "../../../../lib/amber-tools-api";
 import { checkArea } from "../../../../lib/amber-tools";
 import { getBriefingModel } from "../../../../lib/model";
-import { insertBriefing } from "../../../../lib/supabase";
+import { findLatestCronBriefing, insertBriefing } from "../../../../lib/supabase";
 
 // Lekcja 9: poranny briefing uruchamiany przez Vercel Cron (GET z nagłówkiem Authorization: Bearer CRON_SECRET).
 // Harmonogram: vercel.json („0 5 * * *” = 5:00 UTC, raz dziennie; plan Hobby uruchamia w ciągu tej godziny).
@@ -18,6 +18,8 @@ export async function GET(req: Request) {
     getSecret: () => process.env.CRON_SECRET,
     getEnv: () => process.env,
     // Wyzwalacz z nagłówka x-vercel-cron-schedule: „cron” z harmonogramu, „ręcznie” w innym wypadku.
+    // Standard W2: drugi „cron” tego samego dnia nie tworzy kolejnego briefingu (ręczne – zawsze nowy).
+    findLatestCron: () => findLatestCronBriefing(),
     buildDeps: () => {
       const model = getBriefingModel();
       if (!model) return null;

@@ -6,6 +6,7 @@ import {
   BRIEFING_TOPICS, BRIEFING_CITY, BRIEFING_MESSAGES, isAuthorizedBearer, missingBriefingEnv,
   createBriefing, createCronHandler, buildBriefingContent, briefingDataForModel, stripLinks,
   inventedNumbers, collectBriefingData, briefingStatus, BRIEFING_POSTCODE, triggerFromRequest,
+  fmtTimeZone, dateInBriefingZone, briefingHeader, briefingSummaryLine, BRIEFING_TIMEZONE,
 } from "../lib/amber-briefing.ts";
 
 let ok = 0, bad = 0;
@@ -70,7 +71,7 @@ const z = saved[0].sources.zrodla;
 check("Metryczki: pogoda – Open-Meteo, dzień danych, godzina pobrania", z.some((m) => m.zrodlo === "Open-Meteo" && m.ok && m.dzienDanych === "2026-12-01" && m.pobrano === "2026-12-01T07:00:00.000Z"));
 check("Metryczki: kursy – NBP z datą kursu", z.filter((m) => m.zrodlo === "NBP" && m.dzienDanych === "2026-12-01").length === 2);
 check("Metryczki: oba kanały Google News", z.filter((m) => m.zrodlo === "Google News" && m.ok).length === 2);
-check("Treść: osobne części Podsumowanie (AI) i Dane źródłowe", r1.ok && r1.content.startsWith("Podsumowanie (AI):") && r1.content.includes("Dane źródłowe:") && r1.content.indexOf("Podsumowanie (AI):") < r1.content.indexOf("Dane źródłowe:"));
+check("Treść: osobne części Podsumowanie (AI) i Dane źródłowe", r1.ok && r1.content.includes("Podsumowanie (AI):") && r1.content.includes("Dane źródłowe:") && r1.content.indexOf("Podsumowanie (AI):") < r1.content.indexOf("Dane źródłowe:"));
 check("Linki dopisuje kod – dokładnie z RSS", r1.ok && r1.content.includes("https://news.google.com/b") && r1.content.includes("https://news.google.com/c"));
 check("Link wpisany przez model usunięty", r1.ok && !r1.content.includes("zly.example"));
 check("Model dostaje dane bez linków", summarized.includes("<dane>") && !summarized.includes("news.google.com"));
@@ -163,6 +164,50 @@ check("Endpoint: bez nagłówka cron zapisuje „ręcznie”", res.status === 20
 saved.length = 0;
 res = await hNoType(new Request("http://localhost/api/cron/morning", { headers: { "x-vercel-cron-schedule": "0 5 * * *" } }));
 check("Endpoint: sam nagłówek cron bez sekretu → 401", res.status === 401 && saved.length === 0);
+
+// Standard W2: czas Londynu z dopiskiem strefy, jeden cron dziennie, krótkie podsumowanie
+check("Strefa w jednym miejscu: Europe/London", BRIEFING_TIMEZONE === "Europe/London");
+check("Czas zimą: GMT", fmtTimeZone("2026-12-02T05:12:00Z") === "05:12 (czas Londyn, GMT)");
+check("Czas latem: o godzinę później + inna strefa", /^06:12 \(czas Londyn, (BST|GMT\+1)\)$/.test(fmtTimeZone("2026-07-02T05:12:00Z")));
+check("Data w strefie Londynu (przełom dnia latem)", dateInBriefingZone("2026-07-01T23:30:00Z") === "2026-07-02" && dateInBriefingZone("2026-12-01T23:30:00Z") === "2026-12-01");
+check("Nagłówek treści z datą i strefą", briefingHeader("2026-12-02T05:12:00Z") === "Briefing z 02.12.2026, 05:12 (czas Londyn, GMT)");
+check("Treść briefingu zaczyna się od nagłówka z czasem", r1.ok && r1.content.startsWith("Briefing z 01.12.2026, 07:00 (czas Londyn, GMT)"));
+check("Podsumowanie linii", briefingSummaryLine("cron", "ok", "2026-12-02T05:12:00Z") === "cron · ok · 05:12 (czas Londyn, GMT)");
+
+const cronReq = () => new Request("http://localhost/api/cron/morning", { headers: { Authorization: "Bearer sekret-testowy", "x-vercel-cron-schedule": "0 5 * * *" } });
+let builtCount = 0;
+const hDedup = (latest, over = {}) => createCronHandler({
+  getSecret: () => "sekret-testowy", getEnv: () => env, log: () => {}, now: () => new Date("2026-12-02T05:40:00Z"),
+  findLatestCron: async () => latest,
+  buildDeps: () => { builtCount++; return baseDeps({ now: () => new Date("2026-12-02T05:40:00Z") }); }, ...over,
+});
+saved.length = 0; builtCount = 0;
+res = await hDedup({ id: 9, created_at: "2026-12-02T05:10:00+00:00", status: "ok" })(cronReq());
+let dd = await res.json();
+check("Drugi cron tego samego dnia → „już jest”, bez danych i modelu, bez zapisu", res.status === 200 && dd.ok && dd.juzJest && dd.id === 9 && saved.length === 0 && builtCount === 0 && dd.komunikat.includes("już jest"));
+check("„Już jest” – podsumowanie z godziną", dd.podsumowanie === "cron · już jest (id 9, ok) · 05:10 (czas Londyn, GMT)");
+saved.length = 0; builtCount = 0;
+res = await hDedup({ id: 8, created_at: "2026-12-01T05:10:00+00:00", status: "ok" })(cronReq());
+dd = await res.json();
+check("Cron z wczoraj → dziś tworzy nowy", res.status === 200 && !dd.juzJest && saved.length === 1 && saved[0].trigger_type === "cron");
+check("Odpowiedź: podsumowanie wyzwalacz · status · godzina", dd.podsumowanie === "cron · ok · 07:00 (czas Londyn, GMT)" || /^cron · ok · \d\d:\d\d \(czas Londyn, GMT\)$/.test(dd.podsumowanie));
+saved.length = 0; builtCount = 0;
+res = await hDedup({ id: 9, created_at: "2026-12-02T05:10:00+00:00", status: "ok" })(req("Bearer sekret-testowy"));
+dd = await res.json();
+check("Ręczne wywołanie zawsze tworzy nowy (mimo dzisiejszego crona)", res.status === 200 && !dd.juzJest && saved.length === 1 && saved[0].trigger_type === "ręcznie" && dd.podsumowanie.startsWith("ręcznie · ok · "));
+saved.length = 0;
+res = await hDedup(null)(cronReq());
+check("Brak wcześniejszego crona → tworzy", res.status === 200 && saved.length === 1);
+saved.length = 0;
+res = await hDedup(null, { findLatestCron: async () => { throw new Error("db"); } })(cronReq());
+check("Nie da się sprawdzić → tworzy (lepiej drugi niż żaden)", res.status === 200 && saved.length === 1);
+saved.length = 0;
+let checked = 0;
+res = await hDedup(null, { findLatestCron: async () => { checked++; return null; } })(new Request("http://localhost/api/cron/morning", { headers: { "x-vercel-cron-schedule": "0 5 * * *" } }));
+check("Bez sekretu → 401, nawet nie sprawdza bazy", res.status === 401 && checked === 0 && saved.length === 0);
+const routeTxt = read("app/api/cron/morning/route.ts");
+check("Endpoint: findLatestCron z bazy", routeTxt.includes("findLatestCron: () => findLatestCronBriefing()"));
+check("Supabase: tylko tabela briefings, trigger cron", /from\("briefings"\)[\s\S]*eq\("trigger_type", "cron"\)/.test(read("lib/supabase.ts")));
 
 // --- pliki
 const route = read("app/api/cron/morning/route.ts");
