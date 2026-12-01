@@ -1,5 +1,6 @@
 import { createCronHandler } from "../../../../lib/amber-briefing";
-import { getCurrency, getNews, getWeather } from "../../../../lib/amber-tools-api";
+import { getCrimeStats, getCurrency, getNews, getWeather } from "../../../../lib/amber-tools-api";
+import { checkArea } from "../../../../lib/amber-tools";
 import { getBriefingModel } from "../../../../lib/model";
 import { insertBriefing } from "../../../../lib/supabase";
 
@@ -24,6 +25,8 @@ export async function GET(req: Request) {
         getWeather: (miasto) => getWeather({ miasto }),
         getCurrency: (waluta) => getCurrency({ waluta }),
         getNews: (input) => getNews(input),
+        // Dla szybkich: włamania w okolicy – narzędzie „przestępczość” z lekcji 4.
+        getCrime: (kodPocztowy) => getCrimeStats({ kodPocztowy }, {}, { areaCheck: checkArea }),
         save: (row) => insertBriefing(row),
       };
     },

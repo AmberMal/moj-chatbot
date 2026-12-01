@@ -5,7 +5,7 @@ import { getNews, parseNewsRss, newsRssUrl } from "../lib/amber-tools-api.ts";
 import {
   BRIEFING_TOPICS, BRIEFING_CITY, BRIEFING_MESSAGES, isAuthorizedBearer, missingBriefingEnv,
   createBriefing, createCronHandler, buildBriefingContent, briefingDataForModel, stripLinks,
-  inventedNumbers, collectBriefingData, briefingStatus,
+  inventedNumbers, collectBriefingData, briefingStatus, BRIEFING_POSTCODE,
 } from "../lib/amber-briefing.ts";
 
 let ok = 0, bad = 0;
@@ -49,6 +49,7 @@ check("Brakujące zmienne – same nazwy", missingBriefingEnv({}).join(",").incl
 const weatherOk = { ok: true, miasto: "Londyn", kraj: "UK", data: "2026-12-01", temperaturaMinC: 3, temperaturaMaxC: 8, opadyMm: 1.2, opis: "deszcz", zrodlo: "Open-Meteo", pobrano: "x" };
 const rate = (kod, kurs) => ({ ok: true, waluta: kod, kod, kursPLN: kurs, dataKursu: "2026-12-01", tabela: "A", zrodlo: "NBP", pobrano: "x" });
 const newsOk = { ok: true, temat: "t", wiadomosci: news.wiadomosci, zrodlo: "Google News", pobrano: "x" };
+const crimeOk = { ok: true, kodPocztowy: "SW16 5DJ", typLokalizacji: "pełny kod pocztowy", obszar: "Lambeth", obszarDzialaniaAmber: "w_obszarze", promien: "ok. 1 mila (ok. 1,6 km)", miesiac: "2026-10", miesiacOpis: "październik 2026", lacznie: 250, kategorie: [{ kategoria: "przemoc i przestępstwa seksualne", liczba: 90 }, { kategoria: "włamania", liczba: 17 }], uwagi: "", zrodlo: "data.police.uk", pobrano: "x" };
 const saved = [];
 let summarized = "";
 const baseDeps = (over = {}) => ({
@@ -56,6 +57,7 @@ const baseDeps = (over = {}) => ({
   getWeather: async () => weatherOk,
   getCurrency: async (w) => rate(w, w === "EUR" ? 4.2345 : 3.9876),
   getNews: async () => newsOk,
+  getCrime: async () => crimeOk,
   save: async (row) => { saved.push(row); return { id: 7, created_at: "2026-12-01T07:00:00Z" }; },
   now: () => new Date("2026-12-01T07:00:00Z"),
   summarize: async (data) => { summarized = data; return "Dziś w Londynie pada, od 3 do 8 stopni. Zobacz https://zly.example/link dalej."; },
@@ -79,6 +81,19 @@ saved.length = 0;
 const r2 = await createBriefing(baseDeps({ summarize: async () => "Dziś brak pogody i wiadomości.", getWeather: async () => ({ ok: false, komunikat: "Źródło nie odpowiada (Open-Meteo).", pobrano: "x" }), getNews: async () => ({ ...newsOk, wiadomosci: [] }) }), "cron");
 check("Brak pogody i wiadomości → status częściowy, mówi wprost, czego brakuje", r2.ok && r2.status === "częściowy" && saved[0].status === "częściowy" && r2.content.includes("Czego dziś brakuje") && r2.content.includes("Open-Meteo") && r2.content.includes("brak wiadomości z ostatnich 7 dni"));
 
+// Dla szybkich: włamania w okolicy SW16 5DJ
+saved.length = 0;
+const rCr = await createBriefing(baseDeps({ summarize: async (d) => { summarized = d; return "W październiku 2026 w okolicy było 17 włamań."; } }), "cron");
+check("Dla szybkich: kod pocztowy SW16 5DJ", BRIEFING_POSTCODE === "SW16 5DJ");
+check("Włamania: liczba włamań i wszystkich zgłoszeń w treści", rCr.ok && rCr.content.includes("Włamania w okolicy SW16 5DJ (Lambeth)") && rCr.content.includes("październik 2026: 17 włamań, wszystkich zgłoszeń 250"));
+check("Włamania: metryczka data.police.uk z miesiącem danych", saved[0].sources.zrodla.some((m) => m.zrodlo === "data.police.uk" && m.ok && m.dzienDanych === "2026-10" && /opóźnieniem/.test(m.uwaga)));
+check("Włamania: w danych zapisanych osobno i w danych dla modelu", saved[0].sources.dane.wlamania.wlamania === 17 && summarized.includes('"wlamania": 17'));
+check("Włamania: liczby od modelu zgodne z danymi → status ok", rCr.ok && rCr.status === "ok");
+saved.length = 0;
+const rCrDown = await createBriefing(baseDeps({ summarize: async () => "Brak danych o włamaniach.", getCrime: async () => ({ ok: false, komunikat: "Źródło nie odpowiada (data.police.uk).", pobrano: "x" }) }), "cron");
+check("Włamania: źródło nie odpowiada → częściowy, mówi czego brakuje", rCrDown.ok && rCrDown.status === "częściowy" && rCrDown.content.includes("Włamania w okolicy SW16 5DJ: Źródło nie odpowiada (data.police.uk)."));
+check("Włamania: 0 włamań, gdy brak tej kategorii", (await collectBriefingData(baseDeps({ getCrime: async () => ({ ...crimeOk, kategorie: [] }) }))).wlamania.wlamania === 0);
+
 // Standard: kurs z poprzedniego dnia roboczego
 saved.length = 0;
 const rOld = await createBriefing(baseDeps({ summarize: async () => "Kurs EUR to 4,2345 zł.", getCurrency: async (w) => ({ ...rate(w, w === "EUR" ? 4.2345 : 3.9876), dataKursu: "2026-11-27" }), now: () => new Date("2026-11-30T07:00:00Z") }), "cron");
@@ -89,7 +104,7 @@ check("Uwaga o dacie kursu trafia do danych modelu", briefingDataForModel(rOld.s
 saved.length = 0;
 let modelCalls = 0;
 const down2 = { ok: false, komunikat: "Serwis nie odpowiada.", pobrano: "x" };
-const rErr = await createBriefing(baseDeps({ summarize: async () => { modelCalls++; return "x"; }, getWeather: async () => down2, getCurrency: async () => down2, getNews: async () => down2 }), "cron");
+const rErr = await createBriefing(baseDeps({ summarize: async () => { modelCalls++; return "x"; }, getWeather: async () => down2, getCurrency: async () => down2, getNews: async () => down2, getCrime: async () => down2 }), "cron");
 check("Żadne źródło → status błąd, przyczyna zapisana, model NIE wywołany", !rErr.ok && rErr.status === "błąd" && saved.length === 1 && saved[0].status === "błąd" && saved[0].content.includes("Przyczyna") && saved[0].sources.podsumowanie === null && modelCalls === 0);
 check("Status: tylko wiadomości odpowiedziały → częściowy, nie błąd", briefingStatus(await collectBriefingData(baseDeps({ getWeather: async () => down2, getCurrency: async () => down2 }))) === "częściowy");
 
@@ -140,6 +155,7 @@ check("Briefing nie powstał → 502 z komunikatem", res.status === 502 && (awai
 const route = read("app/api/cron/morning/route.ts");
 check("Endpoint: GET, force-dynamic, maxDuration 70", /export async function GET/.test(route) && route.includes('dynamic = "force-dynamic"') && route.includes("maxDuration = 70"));
 check("Endpoint: sekret z CRON_SECRET, trigger cron", route.includes("process.env.CRON_SECRET") && route.includes('triggerType: "cron"'));
+check("Endpoint: włamania z narzędzia lekcji 4 (getCrimeStats + checkArea)", route.includes("getCrimeStats({ kodPocztowy }, {}, { areaCheck: checkArea })"));
 check("Bez wyszukiwania przez model w briefingu", !read("lib/amber-briefing.ts").includes("webSearch") && !route.includes("webSearch"));
 check("Model briefingu: OPENROUTER_BRIEFING_MODEL albo model czatu", /OPENROUTER_BRIEFING_MODEL \|\| process\.env\.OPENROUTER_MODEL/.test(read("lib/model.ts")));
 const proxy = read("lib/supabase-auth/proxy.ts");
