@@ -68,6 +68,23 @@ export async function findLatestCronBriefing(): Promise<{ id: number; created_at
   return data ? { id: Number(data.id), created_at: String(data.created_at), status: String(data.status) } : null;
 }
 
+// Lekcja 9 (W3): lista ostatnich wpisów z tabeli briefings dla strony /briefings (wspólne dla wszystkich zalogowanych).
+// Wywoływać DOPIERO po sprawdzeniu zalogowanej osoby. Tylko tabela briefings (klucz secret – patrz getSupabase).
+export type BriefingRow = { id: number; created_at: string; status: string; trigger_type: string; content: string };
+export async function listBriefings(limit = 20): Promise<BriefingRow[]> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  const { data, error } = await supabase
+    .from("briefings")
+    .select("id, created_at, status, trigger_type, content")
+    .order("created_at", { ascending: false })
+    .limit(Math.min(Math.max(limit, 1), 20));
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    id: Number(r.id), created_at: String(r.created_at), status: String(r.status), trigger_type: String(r.trigger_type), content: String(r.content),
+  }));
+}
+
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.
 export function createUserStores(userClient: SupabaseClient | null): {
   conversations: ConversationStore | null;

@@ -164,6 +164,10 @@ export function fmtTimeZone(iso: string): string {
 export function dateInBriefingZone(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: BRIEFING_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
+// „01.12.2026, 19:50 (czas Londyn, GMT)” – data i godzina w strefie briefingu (strona /briefings, webhook).
+export function formatBriefingTime(iso: string): string {
+  return `${fmtDay(dateInBriefingZone(iso))}, ${fmtTimeZone(iso)}`;
+}
 export function briefingHeader(iso: string): string {
   return `Briefing z ${fmtDay(dateInBriefingZone(iso))}, ${fmtTimeZone(iso)}`;
 }
