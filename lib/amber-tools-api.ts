@@ -677,3 +677,75 @@ export function createCrimeTool(options: ApiOptions = {}, deps: CrimeDeps) {
     execute: async (input) => getCrimeStats(input, options, deps),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Lekcja 9: wiadomości – darmowy kanał RSS Google News (bez klucza, bez bibliotek). Używa go poranny briefing.
+// Tytuł, serwis, data i link biorę WPROST z kanału – link to dokładnie <link> z RSS.
+// ---------------------------------------------------------------------------
+export type NewsItem = { tytul: string; serwis: string; data: string; link: string };
+export type NewsResult = { ok: true; temat: string; wiadomosci: NewsItem[]; zrodlo: "Google News"; pobrano: string } | ApiFailure;
+export type NewsInput = { temat: string; ile?: number; jezyk?: { hl: string; gl: string; ceid: string } };
+export const NEWS_LANG_PL = { hl: "pl", gl: "PL", ceid: "PL:pl" } as const;
+
+// Adres z lekcji: …/rss/search?q=TEMAT%20when%3A7d&hl=pl&gl=PL&ceid=PL:pl (temat zakodowany w adresie).
+export function newsRssUrl(temat: string, jezyk: NewsInput["jezyk"] = NEWS_LANG_PL): string {
+  const q = encodeURIComponent(`${temat} when:7d`);
+  return `https://news.google.com/rss/search?q=${q}&hl=${jezyk.hl}&gl=${jezyk.gl}&ceid=${jezyk.ceid}`;
+}
+
+function decodeXml(text: string): string {
+  return text
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
+function xmlTag(block: string, tag: string): string {
+  const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"));
+  return m ? decodeXml(m[1]) : "";
+}
+
+// Odczyt elementów <item> z kanału RSS. Pomija wpisy bez tytułu albo bez linku http(s).
+export function parseNewsRss(xml: string): NewsItem[] {
+  const items: NewsItem[] = [];
+  for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const block = m[1];
+    const serwis = xmlTag(block, "source");
+    let tytul = xmlTag(block, "title");
+    // Google News dopisuje serwis do tytułu („Tytuł - Serwis”) – serwis pokazujemy osobno.
+    if (serwis && tytul.endsWith(` - ${serwis}`)) tytul = tytul.slice(0, -(serwis.length + 3)).trim();
+    const link = xmlTag(block, "link");
+    const pub = xmlTag(block, "pubDate");
+    const date = pub ? new Date(pub) : null;
+    if (!tytul || !/^https?:\/\//i.test(link)) continue;
+    items.push({ tytul, serwis: serwis || "brak nazwy serwisu", data: date && !Number.isNaN(date.getTime()) ? date.toISOString() : "", link });
+  }
+  return items;
+}
+
+export async function getNews({ temat, ile = 3, jezyk = NEWS_LANG_PL }: NewsInput, options: ApiOptions = {}): Promise<NewsResult> {
+  const doFetch = options.fetch ?? ((input: string, init?: RequestInit) => fetch(input, init));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? API_TIMEOUT_MS);
+  let xml: string;
+  try {
+    const response = await doFetch(newsRssUrl(temat, jezyk), { headers: { Accept: "application/rss+xml, application/xml" }, signal: controller.signal });
+    if (!response.ok) return fail(UNAVAILABLE("Google News"), options);
+    xml = await response.text();
+  } catch {
+    return fail(controller.signal.aborted ? SOURCE_TIMEOUT("Google News") : UNAVAILABLE("Google News"), options);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!/<rss\b|<channel\b/i.test(xml)) return fail(UNAVAILABLE("Google News"), options);
+  const wiadomosci = parseNewsRss(xml)
+    .sort((a, b) => (b.data || "").localeCompare(a.data || ""))
+    .slice(0, ile);
+  return { ok: true, temat, wiadomosci, zrodlo: "Google News", pobrano: nowLabel(options) };
+}

@@ -22,6 +22,9 @@ import { createSupabaseServerClient } from "./supabase-auth/server";
 let cached: SupabaseClient | null = null;
 
 // Klient z kluczem secret (omija RLS). Od lekcji 7 aplikacja NIE używa go do danych osób (rozmowy, profil, baza wiedzy).
+// Lekcja 9 – świadomy wyjątek (AGENTS.md): tabela briefings. Briefing tworzy automat (cron, webhook), który nie ma
+// zalogowanej osoby, a tabela ma RLS bez polityk – czyta i zapisuje ją wyłącznie serwer tym klientem.
+// Rozmów, wiadomości i profili nadal NIE czytamy tym połączeniem.
 
 export function getSupabase(): SupabaseClient | null {
   if (typeof window !== "undefined") throw new Error("lib/supabase.ts działa tylko na serwerze.");
@@ -33,6 +36,20 @@ export function getSupabase(): SupabaseClient | null {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   return cached;
+}
+
+// Lekcja 9: zapis porannego briefingu w tabeli briefings (klient z kluczem secret – patrz komentarz przy getSupabase).
+export async function insertBriefing(row: {
+  content: string;
+  status: string;
+  trigger_type: string;
+  sources: unknown;
+}): Promise<{ id: number; created_at: string }> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  const { data, error } = await supabase.from("briefings").insert(row).select("id, created_at").single();
+  if (error || !data) throw new Error(error?.message ?? "Brak odpowiedzi z bazy.");
+  return { id: Number(data.id), created_at: String(data.created_at) };
 }
 
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.

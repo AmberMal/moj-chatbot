@@ -19,6 +19,13 @@ export function getChatModel() {
   return openrouter && modelId ? openrouter(modelId) : null;
 }
 
+// Lekcja 9: model porannego briefingu – zmienna OPENROUTER_BRIEFING_MODEL, a gdy jej nie ma – model czatu (OPENROUTER_MODEL).
+export function getBriefingModel() {
+  const openrouter = getOpenRouter();
+  const modelId = process.env.OPENROUTER_BRIEFING_MODEL || process.env.OPENROUTER_MODEL;
+  return openrouter && modelId ? openrouter(modelId) : null;
+}
+
 // Model embeddingów (null = brak konfiguracji w .env.local).
 // Sprawdzone 19.11.2026 (lekcja 6, W1 Standard): model openai/text-embedding-3-small, długość embeddingu 1536
 // – zgodna z kolumną chunks.embedding vector(1536) i funkcją match_chunks.

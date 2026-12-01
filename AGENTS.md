@@ -1,0 +1,13 @@
+# AGENTS.md – zasady dla asystenta AI w projekcie moj-chatbot (Amber)
+
+## Zasady ogólne
+- Przed zmianą kodu: sprawdź aktualny kod i wersje bibliotek (node_modules/ai/docs/, node_modules/next/dist/docs/, pliki typów). Nie pisz z pamięci.
+- Każdy endpoint dla człowieka NAJPIERW sprawdza zalogowaną osobę i bez niej zwraca 401 – zanim wywoła model.
+- Dane osób (rozmowy, wiadomości, profile, baza wiedzy, mission_runs) czytamy i zapisujemy klientem zalogowanej osoby – pilnuje ich RLS („tylko własne”). Nie wyłączaj RLS.
+- Nie czytaj, nie wypisuj i nie zapisuj w kodzie wartości z .env.local. Sekretów nie umieszczaj w adresie URL.
+- Agent niczego nie wysyła na zewnątrz – wyniki zapisuje w bazie i pokazuje na stronie.
+- proxy.ts nie przenosi endpointów /api/ na stronę logowania – endpoint sam zwraca 401.
+
+## Świadome wyjątki (lekcja 9)
+1. **Tabela briefings korzysta z klucza secret** (lib/supabase.ts → getSupabase / insertBriefing). Briefing tworzy automat bez zalogowanej osoby; tabela ma RLS bez polityk, więc czyta ją i zapisuje wyłącznie serwer. Rozmów, wiadomości i profili nadal nie czytamy tym połączeniem.
+2. **Endpointy dla automatu (cron, webhook) sprawdzają sekret zamiast zalogowanej osoby**: nagłówek `Authorization: Bearer <sekret>` (CRON_SECRET, WEBHOOK_SECRET). Brak albo zły sekret → 401, zanim cokolwiek się uruchomi.
