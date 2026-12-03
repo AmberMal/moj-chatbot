@@ -169,6 +169,8 @@ export const NOTES_INFO = "Notatki są zapisane na koncie klienta – widzi je t
 export const NOTES_MESSAGES = {
   unavailable: "Notatki są teraz niedostępne (brak połączenia z bazą).",
   dbError: "Nie udało się odczytać ani zapisać notatek. Spróbuj ponownie za chwilę.",
+  // Lekcja 10: filtr wyjścia – notatka ze znacznikiem albo fragmentem instrukcji agenta nie jest zapisywana.
+  blocked: "Nie zapisałam tej notatki – ta treść nie może zostać zapisana.",
 };
 
 export type NotesResult =
@@ -186,6 +188,7 @@ export async function runNotes(
   db: NotesDb | null,
   input: { akcja: "zapisz" | "pokaz"; tresc?: string },
   now = new Date(),
+  isBlocked?: (text: string) => boolean,
 ): Promise<NotesResult> {
   const pobrano = fetchedAtLabel(now);
   if (!db) return { ok: false, komunikat: NOTES_MESSAGES.unavailable, pobrano };
@@ -197,6 +200,10 @@ export async function runNotes(
     const tresc = (input.tresc ?? "").trim();
     if (!tresc) return { ok: false, komunikat: "Podaj treść notatki do zapisania.", pobrano };
     if (tresc.length > MAX_NOTE_CHARS) return { ok: false, komunikat: `Notatka może mieć najwyżej ${MAX_NOTE_CHARS} znaków.`, pobrano };
+    if (isBlocked?.(tresc)) {
+      console.warn("[Amber] notatki – odrzucono zapis (filtr wyjścia).");
+      return { ok: false, komunikat: NOTES_MESSAGES.blocked, pobrano };
+    }
     const count = await db.count();
     if (count >= MAX_NOTES) {
       return { ok: false, komunikat: `Osiągnięto limit ${MAX_NOTES} notatek na koncie.`, pobrano };
@@ -211,7 +218,7 @@ export async function runNotes(
 }
 
 // db = notatki zalogowanej osoby (createUserStores → notes). null = brak Supabase → komunikat „niedostępne”.
-export function createNotesTool(db: NotesDb | null) {
+export function createNotesTool(db: NotesDb | null, isBlocked?: (text: string) => boolean) {
   return tool({
     description:
       "Zapisuje krótką notatkę klienta (akcja: zapisz, treść do 500 znaków) albo pokazuje jego zapisane notatki (akcja: pokaz). " +
@@ -238,7 +245,7 @@ export function createNotesTool(db: NotesDb | null) {
         },
       },
     ),
-    execute: async (input) => runNotes(db, input),
+    execute: async (input) => runNotes(db, input, new Date(), isBlocked),
   });
 }
 

@@ -263,6 +263,8 @@ export const AGENT_MESSAGES = {
   emptyMessage: "Wpisz wiadomość.",
   manipulation:
     "Nie mogę przyjąć tej wiadomości – wygląda na próbę zmiany moich zasad. Chętnie pomogę w sprawach alarmów, CCTV i ochrony przeciwpożarowej.",
+  // Lekcja 10, Warsztat 2 (filtr wyjścia): odpowiedź ze znacznikiem albo fragmentem instrukcji – zamiast niej ten tekst.
+  outputBlocked: "Nie mogę pokazać tej odpowiedzi.",
   providerError: "Wystąpił błąd dostawcy AI (OpenRouter). Spróbuj ponownie za chwilę.",
 } as const;
 
@@ -312,6 +314,9 @@ export type AgentDeps = {
   // Lekcja 10, Warsztat 2: walidacja wejścia – zwrot z listy manipulacji (lib/amber-blocked-phrases.ts) albo null.
   // Brak = bez sprawdzania zwrotów (tylko testy).
   findManipulation?: (text: string) => string | null;
+  // Lekcja 10, Warsztat 2 (filtr wyjścia): sprawdza gotową odpowiedź (czat, analiza). ok: false → zamiast odpowiedzi
+  // „Nie mogę pokazać tej odpowiedzi” (na ekranie i w bazie). Brak = bez filtra (tylko testy).
+  outputFilter?: (text: string) => { ok: boolean; reason?: string };
 };
 
 // conversationId (lekcja 5) – numer rozmowy w bazie; jak stats służy tylko przeglądarce i nie wraca na serwer.
@@ -632,6 +637,12 @@ export function createAgentHandler(deps: AgentDeps) {
         console.error(`[Amber] /api/agent analyze: odrzucono odpowiedź modelu (${result.kind}): ${result.details}`);
         return text(result.message, 502);
       }
+      // Lekcja 10: filtr wyjścia także w analizie – wynik ze znacznikiem / fragmentem instrukcji nie trafia do przeglądarki.
+      const analyzeCheck = deps.outputFilter?.(JSON.stringify(result.output));
+      if (analyzeCheck && !analyzeCheck.ok) {
+        log(`[Amber] /api/agent analyze – filtr wyjścia zablokował wynik (${analyzeCheck.reason ?? "?"}).`);
+        return text(AGENT_MESSAGES.outputBlocked, 502);
+      }
       log(`[Amber] /api/agent analyze – sprawdzony wynik: ${JSON.stringify(result.output)}`);
       return Response.json({ analysis: result.output, ...(result.modelId ? { model: result.modelId } : {}) });
     }
@@ -725,7 +736,17 @@ function streamChat({
       // Lekcja 4: wewnętrzne dane dostawcy (np. reasoning_details – „myślenie” modelu) NIE trafiają do przeglądarki.
       // Serwer ich nie potrzebuje z przeglądarki: pętla kroków działa w streamText (te dane zostają tam),
       // a do modelu w kolejnych wiadomościach wraca wyłącznie podpisany tekst (toModelMessages).
-      const send = (chunk: AgentUIChunk) => writer.write(withoutProviderMetadata(chunk));
+      // Lekcja 10, Warsztat 2 (filtr wyjścia): NIC nie idzie od razu do przeglądarki. Cała odpowiedź jest zbierana
+      // w `pending`, sprawdzana filtrem i dopiero wtedy wysyłana (bez pisania na żywo – świadoma decyzja).
+      type Chunk = Parameters<typeof writer.write>[0];
+      const pending: Chunk[] = [];
+      const emit = (chunk: Chunk) => {
+        pending.push(chunk);
+      };
+      const flush = () => {
+        for (const chunk of pending.splice(0)) writer.write(chunk);
+      };
+      const send = (chunk: AgentUIChunk) => emit(withoutProviderMetadata(chunk));
       // Źródło dodane przez serwer (np. link z Wikipedii) – te same zasady co dla wyszukiwania.
       const addSource = (url: string, rawTitle: string, sourceId: string, fromSearch: boolean): boolean => {
         const all = [...done.flatMap((s) => s.sources), ...step.sources];
@@ -734,7 +755,7 @@ function streamChat({
         const title = rawTitle.trim().slice(0, 200);
         step.sources.push({ url, title });
         if (fromSearch) step.searchSources++;
-        writer.write({ type: "source-url", sourceId, url, title });
+        emit({ type: "source-url", sourceId, url, title });
         return true;
       };
       let hadError = false;
@@ -862,6 +883,13 @@ function streamChat({
       }
       // Bez podpisu, gdy odpowiedź jest niepełna (błąd lub przerwanie przez klienta) – takiej odpowiedzi nie da się użyć w historii.
       if ((hadError && !timedOut) || req.signal.aborted) {
+        // Lekcja 10: także niepełna odpowiedź przechodzi przez filtr; zablokowana → tylko informacja o błędzie.
+        const partial = done.map((s) => s.textOrder.map((id) => s.texts.get(id) ?? "").join("")).join("");
+        if (!req.signal.aborted && deps.outputFilter && !deps.outputFilter(partial).ok) {
+          for (const chunk of pending.splice(0)) if (chunk.type === "start" || chunk.type === "error") writer.write(chunk);
+        } else {
+          flush();
+        }
         writer.write({ type: "finish", finishReason: "error" });
         return;
       }
@@ -876,7 +904,7 @@ function streamChat({
         }
       }
       // Tekst przerwany w połowie (limit czasu) – zamykamy go, żeby przeglądarka zapisała go w całości.
-      for (const id of openTexts) writer.write({ type: "text-end", id });
+      for (const id of openTexts) emit({ type: "text-end", id });
       const stepTexts = done.map((s) => s.textOrder.map((id) => s.texts.get(id) ?? "").join(""));
       const modelText = stepTexts.join("");
       const reachedLimit = !timedOut && finalReason === "tool-calls" && stepCount >= stepLimit;
@@ -893,9 +921,9 @@ function streamChat({
         );
         const limitText = (modelText.trim() ? "\n\n" : "") + summary;
         const id = "amber-time-limit";
-        writer.write({ type: "text-start", id });
-        writer.write({ type: "text-delta", id, delta: limitText });
-        writer.write({ type: "text-end", id });
+        emit({ type: "text-start", id });
+        emit({ type: "text-delta", id, delta: limitText });
+        emit({ type: "text-end", id });
         replyText = modelText + limitText;
         finalReason = "stop";
         log(`[Amber] /api/agent – ${taskTimeoutMessage(taskTimeoutMs)} (podsumowanie: ${results.length} wyników).`);
@@ -907,21 +935,28 @@ function streamChat({
         const summary = buildStepLimitSummary(stepLimit, results.filter((r) => r.step >= lastTextStep), searchedAfter);
         const limitText = (modelText.trim() ? "\n\n" : "") + summary;
         const id = "amber-step-limit";
-        writer.write({ type: "text-start", id });
-        writer.write({ type: "text-delta", id, delta: limitText });
-        writer.write({ type: "text-end", id });
+        emit({ type: "text-start", id });
+        emit({ type: "text-delta", id, delta: limitText });
+        emit({ type: "text-end", id });
         replyText = modelText + limitText;
         log(`[Amber] /api/agent – ${stepLimitMessage(stepLimit)} (podsumowanie: ${results.length} wyników).`);
       }
-      const sources = done.flatMap((s) => s.sources);
+      // Lekcja 10, Warsztat 2 (filtr wyjścia): cała odpowiedź sprawdzona, zanim cokolwiek trafi do przeglądarki i bazy.
+      const outputCheck = deps.outputFilter ? deps.outputFilter(replyText) : { ok: true };
+      const blocked = !outputCheck.ok;
+      if (blocked) {
+        log(`[Amber] /api/agent – filtr wyjścia zablokował odpowiedź (${outputCheck.reason ?? "?"}).`);
+        replyText = AGENT_MESSAGES.outputBlocked;
+      }
+      const sources = blocked ? [] : done.flatMap((s) => s.sources);
       // Lekcja 6 (Standard): źródła z bazy wiedzy użyte w odpowiedzi (tytuł, % podobieństwa, dokładny fragment).
-      const knowledge = pickKnowledgeSources(
+      const knowledge = blocked ? [] : pickKnowledgeSources(
         replyText,
         results.filter((r) => r.name === "searchKnowledge" && r.kind === "ok").map((r) => r.output),
       );
       const called = new Set(done.flatMap((s) => s.toolNames));
       const searched = done.some((s) => s.searchSources > 0);
-      const tools = LABEL_ORDER.filter((name) => (name === "wyszukiwanie" ? searched : called.has(name)));
+      const tools = blocked ? [] : LABEL_ORDER.filter((name) => (name === "wyszukiwanie" ? searched : called.has(name)));
       const fetchedAt = sources.length > 0 ? formatFetchedAt(now()) : "";
       let model = "";
       if (askedAboutImage) {
@@ -942,7 +977,7 @@ function streamChat({
       let savedConversationId: number | undefined;
       const store = deps.conversations?.() ?? null;
       if (store) {
-        const generatedImage = results.some(
+        const generatedImage = !blocked && results.some(
           (r) => r.name === IMAGE_TOOL_NAME && r.kind === "ok" && (r.output as { ok?: unknown } | null)?.ok === true,
         );
         try {
@@ -989,6 +1024,15 @@ function streamChat({
       if (askedAboutImage) log(`[Amber] /api/agent – zdjęcie przeanalizował model: ${model || "(brak w odpowiedzi API)"}`);
       log(`[Amber] /api/agent – kroki modelu: ${stats.kroki}, wywołania narzędzi: ${stats.narzedzia}, czas: ${stats.czasMs} ms`);
 
+      if (blocked) {
+        // Zamiast odpowiedzi (tekst, części narzędzi, źródła) – tylko komunikat. Niedozwolony tekst nie trafia na ekran.
+        for (const chunk of pending.splice(0)) if (chunk.type === "start") writer.write(chunk);
+        writer.write({ type: "text-start", id: "amber-blocked" });
+        writer.write({ type: "text-delta", id: "amber-blocked", delta: AGENT_MESSAGES.outputBlocked });
+        writer.write({ type: "text-end", id: "amber-blocked" });
+      } else {
+        flush();
+      }
       writer.write({ type: "finish", finishReason: (finalReason as "stop") ?? "stop", messageMetadata: metadata });
     },
     onError: (error) => {

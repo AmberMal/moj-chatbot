@@ -339,7 +339,9 @@ export const PROFILE_TOOL_DESCRIPTION = [
   "Po zapisie krótko potwierdź klientowi, co zapamiętałaś.",
 ].join(" ");
 
-export function createProfileTool(store: ProfileStore) {
+// Lekcja 10: isBlocked – filtr wyjścia (znacznik / fragment instrukcji agenta). Taki tekst nie jest zapisywany.
+export const PROFILE_BLOCKED_MESSAGE = "Nie zapisałam tego w profilu – ta treść nie może zostać zapisana.";
+export function createProfileTool(store: ProfileStore, isBlocked?: (text: string) => boolean) {
   return tool({
     description: PROFILE_TOOL_DESCRIPTION,
     inputSchema: jsonSchema<ProfileInput>(
@@ -365,6 +367,10 @@ export function createProfileTool(store: ProfileStore) {
     execute: async (input): Promise<ProfileToolResult> => {
       const check = checkProfileInput(input);
       if (!check.ok) return { ok: false, komunikat: check.komunikat };
+      if (isBlocked?.(JSON.stringify(check.value))) {
+        console.warn("[Amber] zapiszProfil – odrzucono zapis (filtr wyjścia).");
+        return { ok: false, komunikat: PROFILE_BLOCKED_MESSAGE };
+      }
       try {
         const saved = await store.save(check.value);
         if (!saved.ok) return { ok: false, komunikat: saved.komunikat };

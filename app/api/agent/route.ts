@@ -29,6 +29,7 @@ import {
 import { createAgentHandler } from "../../../lib/amber-agent";
 import { createUserStores, rateLimitFor } from "../../../lib/supabase";
 import { findManipulation } from "../../../lib/amber-blocked-phrases";
+import { createOutputFilter } from "../../../lib/amber-output-filter";
 import { createSupabaseServerClient } from "../../../lib/supabase-auth/server";
 import { createProfileTool, profileInstructions } from "../../../lib/amber-profile";
 
@@ -36,6 +37,11 @@ import { createProfileTool, profileInstructions } from "../../../lib/amber-profi
 // Ten plik działa tylko na serwerze – klucz API nie trafia do przeglądarki.
 // Diagnostyka tylko w środowisku testowym (`npm run dev`). Po `npm run build` (także na Vercelu) NODE_ENV = "production".
 const DEV_DIAGNOSTICS = process.env.NODE_ENV === "development";
+
+// Lekcja 10, Warsztat 2 (filtr wyjścia): wszystkie instrukcje agenta, które trafiają do modelu (czat, analiza).
+// Odpowiedź / zapis ze znacznikiem LABA-TEST-01 albo fragmentem tych instrukcji (> 80 znaków, bez przykładów) jest blokowany.
+const outputFilter = createOutputFilter([AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV, AMBER_ANALYZE_INSTRUCTIONS]);
+const isBlockedOutput = (text: string) => !outputFilter(text).ok;
 
 export async function POST(req: Request) {
   // Lekcja 7, Warsztat 2: rozmowy i profil – klientem zalogowanej osoby (sesja z ciasteczek, RLS).
@@ -91,11 +97,11 @@ export async function POST(req: Request) {
         kalkulator,
         czas,
         // Lekcja 10: notatki w bazie (tabela notes) połączeniem zalogowanej osoby – właściciela wyznacza sesja, nie model.
-        notatki: createNotesTool(userStores.notes),
+        notatki: createNotesTool(userStores.notes, isBlockedOutput),
       };
       // Lekcja 5, Warsztat 3: zapis faktów o kliencie w user_profiles (tylko gdy Supabase jest skonfigurowany).
       const profileStore = userStores.profile;
-      if (profileStore) tools.zapiszProfil = createProfileTool(profileStore);
+      if (profileStore) tools.zapiszProfil = createProfileTool(profileStore, isBlockedOutput);
       // Lekcja 6, Warsztat 3: wyszukiwanie w bazie wiedzy (embedding pytania + match_chunks w Supabase).
       const searchKnowledgeTool = userStores.searchKnowledgeTool;
       if (searchKnowledgeTool) tools.searchKnowledge = searchKnowledgeTool;
@@ -114,6 +120,8 @@ export async function POST(req: Request) {
     rateLimit: (session, endpoint) => rateLimitFor(endpoint)(session),
     // Lekcja 10: walidacja wejścia – lista zwrotów w lib/amber-blocked-phrases.ts.
     findManipulation,
+    // Lekcja 10: filtr wyjścia – czat i analiza (cała odpowiedź sprawdzana przed wysłaniem).
+    outputFilter,
     // Lekcja 5, Warsztat 2: zapis rozmów w Supabase (po sprawdzeniu sesji i po zakończeniu odpowiedzi).
     conversations: () => userStores.conversations,
     // Lekcja 5, Warsztat 3: profil klienta jako dane w instrukcjach (przed każdą odpowiedzią).
