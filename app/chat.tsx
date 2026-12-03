@@ -132,10 +132,13 @@ export default function Chat({
   email,
   name = null,
   avatarUrl = null,
+  isAdmin = false,
 }: {
   email: string;
   name?: string | null;
   avatarUrl?: string | null;
+  // Lekcja 10: link „Baza wiedzy” tylko dla administratora (sprawdzane na serwerze w app/page.tsx).
+  isAdmin?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
@@ -475,11 +478,13 @@ export default function Chat({
           <span className="nav-icon" aria-hidden="true">👤</span>
           Profil
         </Link>
-        {/* Lekcja 6, Warsztat 2: baza wiedzy (wklejanie dokumentów) */}
-        <Link href="/upload" className="logout">
-          <span className="nav-icon" aria-hidden="true">📚</span>
-          Baza wiedzy
-        </Link>
+        {/* Lekcja 6, Warsztat 2: baza wiedzy (wklejanie dokumentów). Lekcja 10: tylko dla administratora. */}
+        {isAdmin && (
+          <Link href="/upload" className="logout">
+            <span className="nav-icon" aria-hidden="true">📚</span>
+            Baza wiedzy
+          </Link>
+        )}
         {/* Lekcja 4, Warsztat 3: link do Dashboardu podróży */}
         <Link href="/dashboard" className="logout">
           <span className="nav-icon" aria-hidden="true">🧭</span>

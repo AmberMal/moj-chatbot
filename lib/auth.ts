@@ -43,3 +43,15 @@ export async function getApiSession(): Promise<{ secret: string; token: string; 
   if (!user || !secret) return null;
   return { secret, token: user.id, email: user.email };
 }
+
+// Lekcja 10, Warsztat 2: administrator = e-mail z listy ADMIN_EMAILS (adresy po przecinku, wielkość liter bez znaczenia).
+// Sprawdzane WYŁĄCZNIE na serwerze (strona /upload, endpoint /api/upload, link w menu). Brak zmiennej = nikt nie jest adminem.
+export function isAdminEmail(email: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const mine = (email ?? "").trim().toLowerCase();
+  if (!mine) return false;
+  return (env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(mine);
+}

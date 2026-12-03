@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../lib/auth";
+import { getCurrentUser, isAdminEmail } from "../../lib/auth";
 import { loginUrl } from "../../lib/amber-auth-redirect";
 import { KNOWLEDGE_MESSAGES, type DocumentSummary } from "../../lib/amber-knowledge";
 import { getUserKnowledgeStore } from "../../lib/supabase";
@@ -14,6 +14,23 @@ export default async function UploadPage() {
   // Lekcja 7: zalogowana osoba (zweryfikowana sesja Supabase). Bez niej – strona logowania.
   const user = await getCurrentUser();
   if (!user) redirect(loginUrl("/upload"));
+
+  // Lekcja 10, Warsztat 2: dokumenty dodaje tylko administrator (ADMIN_EMAILS) – sprawdzane na serwerze, przed bazą.
+  if (!isAdminEmail(user.email)) {
+    return (
+      <main className="chat profile-page upload-page">
+        <div className="toolbar">
+          <Link href="/" className="logout logout-text">
+            ← Wróć do czatu
+          </Link>
+        </div>
+        <h1>Baza wiedzy</h1>
+        <p className="error" role="alert">
+          Brak dostępu. {KNOWLEDGE_MESSAGES.adminOnly.replace("Brak dostępu: d", "D")}
+        </p>
+      </main>
+    );
+  }
 
   let documents: DocumentSummary[] = [];
   let problem: string | null = null;

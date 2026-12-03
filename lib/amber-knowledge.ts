@@ -35,6 +35,11 @@ export const KNOWLEDGE_MESSAGES = {
   deleted: "Usunięto dokument.",
   notFound: "Nie znaleziono tego dokumentu.",
   connection: "Brak połączenia z serwerem. Spróbuj ponownie.",
+  // Lekcja 10, Warsztat 2: dokumenty dodaje tylko administrator (ADMIN_EMAILS); dokument z poleceniem dla AI – odrzucony.
+  adminOnly: "Brak dostępu: dokumenty do bazy wiedzy może dodawać tylko administrator.",
+  injection: (phrase: string) =>
+    `Nie zapisałam tego dokumentu: zawiera polecenie skierowane do asystenta AI („${phrase}”). ` +
+    "Usuń to zdanie z dokumentu i spróbuj ponownie.",
 } as const;
 
 // Etapy importu (Standard): komunikat postępu i nazwa etapu w komunikacie błędu.
@@ -382,6 +387,10 @@ export function createUploadApi(deps: {
   getStore: () => KnowledgeStore | null | Promise<KnowledgeStore | null>;
   // Lekcja 10: wspólny limit zapytań – tylko dodawanie dokumentów (embeddingi są płatne). Brak = bez limitu (testy).
   rateLimit?: (session: unknown) => Promise<RateLimitDecision>;
+  // Lekcja 10: tylko administrator (ADMIN_EMAILS) – lista, dodawanie i usuwanie dokumentów. Brak = każdy (tylko testy).
+  isAdmin?: (session: unknown) => boolean;
+  // Lekcja 10: zwrot manipulacji / polecenie dla asystenta AI w dokumencie (lib/amber-blocked-phrases.ts) albo null.
+  findInjection?: (text: string) => string | null;
 }) {
   const headers = { "Cache-Control": "no-store" };
   const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
@@ -399,7 +408,9 @@ export function createUploadApi(deps: {
 
   return {
     async GET(req: Request): Promise<Response> {
-      if (!(await deps.getSession(req))) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      const session = await deps.getSession(req);
+      if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      if (deps.isAdmin && !deps.isAdmin(session)) return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
       const store = await deps.getStore();
       if (!store) return json({ komunikat: KNOWLEDGE_MESSAGES.notConfigured }, 503);
       try {
@@ -411,7 +422,9 @@ export function createUploadApi(deps: {
     },
 
     async DELETE(req: Request): Promise<Response> {
-      if (!(await deps.getSession(req))) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      const session = await deps.getSession(req);
+      if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      if (deps.isAdmin && !deps.isAdmin(session)) return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
       const body = (await readBody(req)) as { id?: unknown } | null;
       const id = body && typeof body === "object" ? body.id : undefined;
       if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) return json({ komunikat: KNOWLEDGE_MESSAGES.badRequest }, 400);
@@ -430,6 +443,7 @@ export function createUploadApi(deps: {
     async POST(req: Request): Promise<Response> {
       const session = await deps.getSession(req);
       if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      if (deps.isAdmin && !deps.isAdmin(session)) return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
       // Lekcja 10: limit zapytań – zaraz po sesji, przed walidacją i embeddingami.
       const limit = deps.rateLimit ? await deps.rateLimit(session) : null;
       if (limit && !limit.ok) return json({ komunikat: limit.message }, limit.status);
@@ -437,6 +451,12 @@ export function createUploadApi(deps: {
       if (body === null) return json({ komunikat: KNOWLEDGE_MESSAGES.badRequest }, 400);
       const check = checkUploadInput(body);
       if (!check.ok) return json({ komunikat: check.komunikat }, 400);
+      // Lekcja 10: dokument ze zwrotem manipulacji albo poleceniem dla asystenta AI nie jest zapisywany (bez embeddingów).
+      const injection = deps.findInjection?.(`${check.title}\n${check.content}`) ?? null;
+      if (injection) {
+        console.warn(`[Amber] /api/upload – odrzucono dokument (zwrot: „${injection}”).`);
+        return json({ komunikat: KNOWLEDGE_MESSAGES.injection(injection) }, 400);
+      }
       const replace = (body as { zastap?: unknown }).zastap === true;
       const mode: SplitMode = (body as { podzial?: unknown }).podzial === "kawalki" ? "kawalki" : "akapity";
       const store = await deps.getStore();

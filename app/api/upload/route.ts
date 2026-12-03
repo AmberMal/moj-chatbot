@@ -1,4 +1,6 @@
-import { getApiSession } from "../../../lib/auth";
+import { getApiSession, isAdminEmail } from "../../../lib/auth";
+import { rateLimitUserFrom } from "../../../lib/amber-rate-limit";
+import { findDocumentInjection } from "../../../lib/amber-blocked-phrases";
 import { createUploadApi } from "../../../lib/amber-knowledge";
 import { getUserKnowledgeStore, rateLimitFor } from "../../../lib/supabase";
 
@@ -14,6 +16,10 @@ const api = createUploadApi({
   getStore: getUserKnowledgeStore,
   // Lekcja 10: wspólny limit zapytań – dodawanie dokumentów (embeddingi).
   rateLimit: rateLimitFor("baza-wiedzy"),
+  // Lekcja 10: tylko administrator (ADMIN_EMAILS) – e-mail ze sprawdzonej sesji, nie z formularza.
+  isAdmin: (session) => isAdminEmail(rateLimitUserFrom(session)?.email),
+  // Lekcja 10: dokument z poleceniem dla asystenta AI nie jest zapisywany (lista: lib/amber-blocked-phrases.ts).
+  findInjection: findDocumentInjection,
 });
 
 export async function GET(req: Request) {

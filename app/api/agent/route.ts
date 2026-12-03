@@ -28,6 +28,7 @@ import {
 } from "../../../lib/amber-history";
 import { createAgentHandler } from "../../../lib/amber-agent";
 import { createUserStores, rateLimitFor } from "../../../lib/supabase";
+import { findManipulation } from "../../../lib/amber-blocked-phrases";
 import { createSupabaseServerClient } from "../../../lib/supabase-auth/server";
 import { createProfileTool, profileInstructions } from "../../../lib/amber-profile";
 
@@ -111,6 +112,8 @@ export async function POST(req: Request) {
     maxTextChars: MAX_USER_MESSAGE_CHARS,
     // Lekcja 10, Warsztat 2: wspólny limit zapytań (api_usage, klucz secret po sprawdzeniu sesji).
     rateLimit: (session, endpoint) => rateLimitFor(endpoint)(session),
+    // Lekcja 10: walidacja wejścia – lista zwrotów w lib/amber-blocked-phrases.ts.
+    findManipulation,
     // Lekcja 5, Warsztat 2: zapis rozmów w Supabase (po sprawdzeniu sesji i po zakończeniu odpowiedzi).
     conversations: () => userStores.conversations,
     // Lekcja 5, Warsztat 3: profil klienta jako dane w instrukcjach (przed każdą odpowiedzią).

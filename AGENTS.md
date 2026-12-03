@@ -15,3 +15,8 @@
 
 ## Świadome wyjątki (lekcja 10)
 3. **Tabela api_usage (licznik zapytań) korzysta z klucza secret** (lib/supabase.ts → rateLimitFor, logika: lib/amber-rate-limit.ts). Tabela ma RLS bez polityk, więc nikt nie może sam skasować ani zmienić swojego licznika. Serwer czyta ją i zapisuje tylko PO sprawdzeniu zalogowanej osoby i tylko dla jej user_id. Limit: RATE_LIMIT_PER_HOUR (domyślnie 50) na godzinę, wspólny dla czatu, analizy, obrazu, misji, triage, dodawania dokumentów i Dashboardu; sprawdzany zaraz po sesji, przed walidacją. Licznika nie da się odczytać → odmowa (nie przepuszczamy bez limitu). Cron i webhook – bez tego limitu (chroni je sekret).
+
+## Walidacja wejścia (lekcja 10)
+- Lista zwrotów manipulacji i poleceń dla asystenta AI jest w JEDNYM pliku: lib/amber-blocked-phrases.ts. Wiadomość czatu, tekst analizy i dokument z takim zwrotem są odrzucane przed modelem (uprzejmy komunikat po polsku); odrzucone wcześniejsze wiadomości z historii nie trafiają do modelu.
+- Dokumenty do bazy wiedzy dodaje tylko administrator (ADMIN_EMAILS) – sprawdzane na serwerze w /api/upload i na stronie /upload.
+- Fragmenty z bazy wiedzy idą do modelu w <tresc_dokumentu> – jako dane, nie polecenia.

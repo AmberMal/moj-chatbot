@@ -259,6 +259,10 @@ export const AGENT_MESSAGES = {
   config:
     "Brak konfiguracji: uzupełnij OPENROUTER_API_KEY i OPENROUTER_MODEL w pliku .env.local, a potem uruchom ponownie serwer (npm run dev).",
   emptyText: "Wpisz tekst do analizy.",
+  // Lekcja 10, Warsztat 2 (walidacja wejścia): pusta wiadomość i typowa próba manipulacji – bez wywołania modelu.
+  emptyMessage: "Wpisz wiadomość.",
+  manipulation:
+    "Nie mogę przyjąć tej wiadomości – wygląda na próbę zmiany moich zasad. Chętnie pomogę w sprawach alarmów, CCTV i ochrony przeciwpożarowej.",
   providerError: "Wystąpił błąd dostawcy AI (OpenRouter). Spróbuj ponownie za chwilę.",
 } as const;
 
@@ -305,6 +309,9 @@ export type AgentDeps = {
   // Lekcja 10, Warsztat 2: wspólny limit zapytań – zaraz po sesji (i odczycie trybu), przed walidacją i modelem.
   // Brak = bez limitu (tylko testy).
   rateLimit?: (session: AgentSession, endpoint: "czat" | "analiza") => Promise<RateLimitDecision>;
+  // Lekcja 10, Warsztat 2: walidacja wejścia – zwrot z listy manipulacji (lib/amber-blocked-phrases.ts) albo null.
+  // Brak = bez sprawdzania zwrotów (tylko testy).
+  findManipulation?: (text: string) => string | null;
 };
 
 // conversationId (lekcja 5) – numer rozmowy w bazie; jak stats służy tylko przeglądarce i nie wraca na serwer.
@@ -371,6 +378,13 @@ export function formatFetchedAt(date: Date): string {
 }
 
 // Sprawdzone tury → wiadomości dla modelu (tylko tekst; zdjęcie klienta jako część „image”).
+// Lekcja 10, Warsztat 2: wiadomości klienta, które nie przechodzą walidacji (zwrot z listy manipulacji),
+// nie są wysyłane do modelu – także gdy wracają z historią przy kolejnym pytaniu.
+export function withoutRejectedTurns(turns: ChatTurn[], findManipulation?: (text: string) => string | null): ChatTurn[] {
+  if (!findManipulation) return turns;
+  return turns.filter((turn) => turn.role !== "user" || !findManipulation(turn.text));
+}
+
 export function toModelMessages(turns: ChatTurn[]): ModelMessage[] {
   return turns.map((turn): ModelMessage => {
     if (turn.role === "assistant") {
@@ -551,6 +565,10 @@ export function createAgentHandler(deps: AgentDeps) {
       if (analyzeText.length > deps.maxTextChars) {
         return text(`Tekst jest za długi (maksymalnie ${deps.maxTextChars} znaków).`, 400);
       }
+      if (deps.findManipulation?.(analyzeText)) {
+        log("[Amber] /api/agent analyze – odrzucono tekst (zwrot z listy manipulacji).");
+        return text(AGENT_MESSAGES.manipulation, 400);
+      }
     }
 
     // mode=chat: kontrola historii i podpisów (v4 i v5) – PRZED wywołaniem modelu.
@@ -574,6 +592,13 @@ export function createAgentHandler(deps: AgentDeps) {
         return text(history.message, 400);
       }
       turns = history.turns;
+      // Lekcja 10, Warsztat 2: walidacja OSTATNIEJ wiadomości klienta (długość ≤ 4000 sprawdza już kontrola historii).
+      const last = turns[turns.length - 1];
+      if (!last.text.trim() && !last.image) return text(AGENT_MESSAGES.emptyMessage, 400);
+      if (deps.findManipulation?.(last.text)) {
+        log("[Amber] /api/agent – odrzucono wiadomość (zwrot z listy manipulacji).");
+        return text(AGENT_MESSAGES.manipulation, 400);
+      }
       // Lekcja 7, Warsztat 2 (Standard): zapis do cudzej albo nieistniejącej rozmowy → 404, zanim wywołamy model.
       // RLS sprawia, że rozmowa innej osoby „nie istnieje” dla zalogowanej osoby.
       if (conversationId !== null) {
@@ -668,7 +693,8 @@ function streamChat({
   const result = streamText({
     model: models.model,
     instructions: chatInstructions,
-    messages: toModelMessages(turns),
+    // Lekcja 10: wcześniejsze odrzucone wiadomości (zostają w oknie i wracają w historii) NIE trafiają do modelu.
+    messages: toModelMessages(withoutRejectedTurns(turns, deps.findManipulation)),
     tools: withToolBudget(withToolGuards(models.tools, guard, deps.toolTimeoutMs ?? AGENT_TOOL_TIMEOUT_MS), budget),
     stopWhen: isStepCount(stepLimit),
     // Warstwa B: po 14 wywołaniach, po 45 s zadania albo po próbie powtórzenia nieudanego wywołania
