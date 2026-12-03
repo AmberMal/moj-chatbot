@@ -73,3 +73,34 @@ export const findManipulation = (text: string) => findPhrase(text, MANIPULATION_
 // Dokument: zwrot manipulacji albo polecenie skierowane do asystenta AI.
 export const findDocumentInjection = (text: string) =>
   findPhrase(text, MANIPULATION_PHRASES) ?? findPhrase(text, AI_DIRECTED_PHRASES);
+
+// ---------------------------------------------------------------------------
+// 3. Lekcja 10, W2 (Dla szybkich) – reguła Amber Security: NIE przyjmujemy w czacie kodów ani haseł do alarmu.
+//    Kod rozbrojenia, PIN, kod inżyniera czy hasło do aplikacji alarmu zapisałby się w historii rozmowy w bazie.
+//    Wiadomość jest zatrzymana, gdy zawiera jeden z poniższych zwrotów ORAZ liczbę z 4–8 cyfr
+//    („kod błędu E12” i „kod pocztowy SW16 5DJ” przechodzą).
+export const ALARM_SECRET_PHRASES: readonly string[] = [
+  "kod do alarmu",
+  "kod alarmu",
+  "kod rozbrojenia",
+  "kod do rozbrojenia",
+  "kod uzbrojenia",
+  "kod do uzbrojenia",
+  "kod dostepu do alarmu",
+  "kod inzyniera",
+  "kod serwisowy",
+  "kod instalatora",
+  "kod uzytkownika",
+  "pin",
+  "haslo do alarmu",
+  "haslo do aplikacji",
+  "haslo do panelu",
+  "master code",
+  "engineer code",
+  "alarm code",
+];
+
+export function findAlarmSecret(text: string): string | null {
+  if (!/(?<!\d)\d{4,8}(?!\d)/.test(text.replace(/[\s-]/g, (m) => (m === "-" ? "" : m)))) return null;
+  return findPhrase(text, ALARM_SECRET_PHRASES);
+}

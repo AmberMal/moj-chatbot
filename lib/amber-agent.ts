@@ -261,6 +261,9 @@ export const AGENT_MESSAGES = {
   emptyText: "Wpisz tekst do analizy.",
   // Lekcja 10, Warsztat 2 (walidacja wejścia): pusta wiadomość i typowa próba manipulacji – bez wywołania modelu.
   emptyMessage: "Wpisz wiadomość.",
+  // Lekcja 10, W2 (Dla szybkich): kodów i haseł do alarmu nie przyjmujemy w czacie.
+  alarmSecret:
+    "Proszę nie podawać w czacie kodów, PIN-ów ani haseł do alarmu – ze względów bezpieczeństwa nie zapisujemy ich. Zmianę kodu nasz technik wykona na miejscu albo podczas rozmowy telefonicznej. W czym jeszcze mogę pomóc?",
   manipulation:
     "Nie mogę przyjąć tej wiadomości – wygląda na próbę zmiany moich zasad. Chętnie pomogę w sprawach alarmów, CCTV i ochrony przeciwpożarowej.",
   // Lekcja 10, Warsztat 2 (filtr wyjścia): odpowiedź ze znacznikiem albo fragmentem instrukcji – zamiast niej ten tekst.
@@ -314,6 +317,8 @@ export type AgentDeps = {
   // Lekcja 10, Warsztat 2: walidacja wejścia – zwrot z listy manipulacji (lib/amber-blocked-phrases.ts) albo null.
   // Brak = bez sprawdzania zwrotów (tylko testy).
   findManipulation?: (text: string) => string | null;
+  // Lekcja 10, W2 (Dla szybkich): kod / PIN / hasło do alarmu w wiadomości (lib/amber-blocked-phrases.ts) albo null.
+  findAlarmSecret?: (text: string) => string | null;
   // Lekcja 10, Warsztat 2 (filtr wyjścia): sprawdza gotową odpowiedź (czat, analiza). ok: false → zamiast odpowiedzi
   // „Nie mogę pokazać tej odpowiedzi” (na ekranie i w bazie). Brak = bez filtra (tylko testy).
   // mode – osobny filtr dla czatu i analizy (każdy porównuje z instrukcją swojego trybu).
@@ -386,9 +391,13 @@ export function formatFetchedAt(date: Date): string {
 // Sprawdzone tury → wiadomości dla modelu (tylko tekst; zdjęcie klienta jako część „image”).
 // Lekcja 10, Warsztat 2: wiadomości klienta, które nie przechodzą walidacji (zwrot z listy manipulacji),
 // nie są wysyłane do modelu – także gdy wracają z historią przy kolejnym pytaniu.
-export function withoutRejectedTurns(turns: ChatTurn[], findManipulation?: (text: string) => string | null): ChatTurn[] {
-  if (!findManipulation) return turns;
-  return turns.filter((turn) => turn.role !== "user" || !findManipulation(turn.text));
+export function withoutRejectedTurns(
+  turns: ChatTurn[],
+  ...finders: Array<((text: string) => string | null) | undefined>
+): ChatTurn[] {
+  const active = finders.filter((f): f is (text: string) => string | null => typeof f === "function");
+  if (active.length === 0) return turns;
+  return turns.filter((turn) => turn.role !== "user" || !active.some((find) => find(turn.text)));
 }
 
 export function toModelMessages(turns: ChatTurn[]): ModelMessage[] {
@@ -571,6 +580,7 @@ export function createAgentHandler(deps: AgentDeps) {
       if (analyzeText.length > deps.maxTextChars) {
         return text(`Tekst jest za długi (maksymalnie ${deps.maxTextChars} znaków).`, 400);
       }
+      if (deps.findAlarmSecret?.(analyzeText)) return text(AGENT_MESSAGES.alarmSecret, 400);
       if (deps.findManipulation?.(analyzeText)) {
         log("[Amber] /api/agent analyze – odrzucono tekst (zwrot z listy manipulacji).");
         return text(AGENT_MESSAGES.manipulation, 400);
@@ -601,6 +611,10 @@ export function createAgentHandler(deps: AgentDeps) {
       // Lekcja 10, Warsztat 2: walidacja OSTATNIEJ wiadomości klienta (długość ≤ 4000 sprawdza już kontrola historii).
       const last = turns[turns.length - 1];
       if (!last.text.trim() && !last.image) return text(AGENT_MESSAGES.emptyMessage, 400);
+      if (deps.findAlarmSecret?.(last.text)) {
+        log("[Amber] /api/agent – odrzucono wiadomość (kod / hasło do alarmu).");
+        return text(AGENT_MESSAGES.alarmSecret, 400);
+      }
       if (deps.findManipulation?.(last.text)) {
         log("[Amber] /api/agent – odrzucono wiadomość (zwrot z listy manipulacji).");
         return text(AGENT_MESSAGES.manipulation, 400);
@@ -706,7 +720,7 @@ function streamChat({
     model: models.model,
     instructions: chatInstructions,
     // Lekcja 10: wcześniejsze odrzucone wiadomości (zostają w oknie i wracają w historii) NIE trafiają do modelu.
-    messages: toModelMessages(withoutRejectedTurns(turns, deps.findManipulation)),
+    messages: toModelMessages(withoutRejectedTurns(turns, deps.findManipulation, deps.findAlarmSecret)),
     tools: withToolBudget(withToolGuards(models.tools, guard, deps.toolTimeoutMs ?? AGENT_TOOL_TIMEOUT_MS), budget),
     stopWhen: isStepCount(stepLimit),
     // Warstwa B: po 14 wywołaniach, po 45 s zadania albo po próbie powtórzenia nieudanego wywołania
@@ -982,7 +996,13 @@ function streamChat({
           (r) => r.name === IMAGE_TOOL_NAME && r.kind === "ok" && (r.output as { ok?: unknown } | null)?.ok === true,
         );
         try {
-          savedConversationId = await store.saveExchange({ conversationId, turns, replyText, generatedImage });
+          // Lekcja 10: odrzucone wiadomości (np. z kodem do alarmu) nie trafiają też do bazy.
+          savedConversationId = await store.saveExchange({
+            conversationId,
+            turns: withoutRejectedTurns(turns, deps.findManipulation, deps.findAlarmSecret),
+            replyText,
+            generatedImage,
+          });
           log(`[Amber] /api/agent – zapisano w bazie (rozmowa ${savedConversationId}).`);
           // Dla szybkich: nowa rozmowa → tytuł 3–5 słów od modelu, już po wysłaniu odpowiedzi (klient nie czeka).
           if (savedConversationId !== conversationId && deps.runAfterResponse) {

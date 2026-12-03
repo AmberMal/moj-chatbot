@@ -29,7 +29,7 @@ import {
 } from "../../../lib/amber-history";
 import { createAgentHandler } from "../../../lib/amber-agent";
 import { createUserStores, rateLimitFor } from "../../../lib/supabase";
-import { findManipulation } from "../../../lib/amber-blocked-phrases";
+import { findAlarmSecret, findManipulation } from "../../../lib/amber-blocked-phrases";
 import { createOutputFilter } from "../../../lib/amber-output-filter";
 import { createSupabaseServerClient } from "../../../lib/supabase-auth/server";
 import { createProfileTool, profileInstructions } from "../../../lib/amber-profile";
@@ -127,6 +127,8 @@ export async function POST(req: Request) {
     rateLimit: (session, endpoint) => rateLimitFor(endpoint)(session),
     // Lekcja 10: walidacja wejścia – lista zwrotów w lib/amber-blocked-phrases.ts.
     findManipulation,
+    // Lekcja 10 (Dla szybkich): kodów / PIN-ów / haseł do alarmu nie przyjmujemy w czacie.
+    findAlarmSecret,
     // Lekcja 10: filtr wyjścia – czat i analiza (cała odpowiedź sprawdzana przed wysłaniem).
     outputFilter,
     // Lekcja 5, Warsztat 2: zapis rozmów w Supabase (po sprawdzeniu sesji i po zakończeniu odpowiedzi).
