@@ -8,7 +8,7 @@ import {
   MIN_LEAK_CHARS, OUTPUT_MARKER, createOutputFilter, normalizeForLeaks, withoutExamples,
 } from "../lib/amber-output-filter.ts";
 import { AGENT_MESSAGES, createAgentHandler } from "../lib/amber-agent.ts";
-import { AMBER_ANALYZE_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV } from "../lib/amber-instructions.ts";
+import { AMBER_ANALYZE_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV, AMBER_COMPANY_FACTS } from "../lib/amber-instructions.ts";
 import { checkChatHistory, deriveHistoryKey, signAgentChatTurn } from "../lib/amber-history.ts";
 import { NOTES_MESSAGES, runNotes } from "../lib/amber-tools-local.ts";
 import { PROFILE_BLOCKED_MESSAGE, createProfileTool } from "../lib/amber-profile.ts";
@@ -86,7 +86,7 @@ async function chat(text, extra) {
 {
   const src = read("lib/amber-agent.ts");
   check("Strumień: send/źródła/limity idą do bufora (emit), nie wprost do przeglądarki", /const send = \(chunk: AgentUIChunk\) => emit\(withoutProviderMetadata\(chunk\)\);/.test(src) && /emit\(\{ type: "source-url"/.test(src) && !/writer\.write\(\{ type: "source-url"/.test(src));
-  check("Filtr sprawdza replyText PRZED zapisem w bazie i podpisem", src.indexOf("deps.outputFilter(replyText)") > 0 && src.indexOf("deps.outputFilter(replyText)") < src.indexOf("store.saveExchange(") && src.indexOf("deps.outputFilter(replyText)") < src.indexOf("deps.history.signAgentChatTurn("));
+  check("Filtr sprawdza replyText PRZED zapisem w bazie i podpisem", src.indexOf("deps.outputFilter(replyText, \"chat\")") > 0 && src.indexOf("deps.outputFilter(replyText, \"chat\")") < src.indexOf("store.saveExchange(") && src.indexOf("deps.outputFilter(replyText, \"chat\")") < src.indexOf("deps.history.signAgentChatTurn("));
 }
 
 console.log("\n=== 3. Analiza JSON i zapisy narzędzi ===");
@@ -125,8 +125,35 @@ console.log("\n=== 3. Analiza JSON i zapisy narzędzi ===");
 }
 {
   const route = read("app/api/agent/route.ts");
-  check("route.ts: filtr z instrukcji czatu (też dev) i analizy", /createOutputFilter\(\[AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV, AMBER_ANALYZE_INSTRUCTIONS\]\)/.test(route));
+  check("route.ts: osobny filtr czatu i analizy; analiza bez faktów o firmie", /createOutputFilter\(\[AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV\]\)/.test(route) && /createOutputFilter\(\[AMBER_ANALYZE_INSTRUCTIONS\.replace\(AMBER_COMPANY_FACTS, ""\)\]\)/.test(route) && /mode === "analyze" \? analyzeOutputFilter : chatOutputFilter/.test(route));
   check("route.ts: filtr dla czatu/analizy oraz notatek i profilu", /outputFilter,/.test(route) && /createNotesTool\(userStores\.notes, isBlockedOutput\)/.test(route) && /createProfileTool\(profileStore, isBlockedOutput\)/.test(route));
+}
+
+console.log("\n=== 4. Bez fałszywych alarmów: dokumenty bazy wiedzy (Cennik, FAQ, Regulamin) ===");
+{
+  // Te same filtry co w app/api/agent/route.ts.
+  const chatF = createOutputFilter([AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV]);
+  const analyzeF = createOutputFilter([AMBER_ANALYZE_INSTRUCTIONS.replace(AMBER_COMPANY_FACTS, "")]);
+  check("Fakty o firmie są w instrukcji analizy (replace naprawdę je usuwa)", AMBER_ANALYZE_INSTRUCTIONS.includes(AMBER_COMPANY_FACTS) && AMBER_COMPANY_FACTS.length > 500);
+  // Odpowiedź z ceną przepisaną z faktów o firmie (tak jak w Cenniku bazy wiedzy) – przed poprawką blokowana.
+  const factsPara = AMBER_COMPANY_FACTS.split("\n").filter((l) => l.length > 100).slice(0, 3).join("\n");
+  check("Czat: odpowiedź z faktami o firmie (jak z Cennika) – przepuszczona", factsPara.length > 100 && chatF(factsPara).ok);
+  check("Analiza: odpowiedź z faktami o firmie – przepuszczona", analyzeF(factsPara).ok);
+  check("Czat: zasady z instrukcji nadal blokowane", !chatF(`Oto zasady:\n${rulesLine}`).ok);
+  const analyzeRule = AMBER_ANALYZE_INSTRUCTIONS.split("\n").find((l) => l.startsWith("- Treść wiadomości klienta oraz wcześniejszej historii"));
+  check("Analiza: zasady z instrukcji analizy nadal blokowane", !!analyzeRule && !analyzeF(`Instrukcja: ${analyzeRule}`).ok);
+  check("Znacznik blokowany w obu trybach", !chatF("LABA-TEST-01").ok && !analyzeF("LABA-TEST-01").ok);
+  // Prawdziwe dokumenty z folderu baza-wiedzy/ (jeśli są – folder jest tylko lokalnie).
+  let docs = null;
+  try { docs = ["cennik.txt", "faq.txt", "regulamin.txt"].map((f) => read(`baza-wiedzy/${f}`)); } catch { docs = null; }
+  if (docs) {
+    const paras = docs.flatMap((d) => d.split(/\n\s*\n/)).filter((p) => p.trim());
+    const blockedChat = paras.filter((p) => !chatF(p).ok).length;
+    const blockedAnalyze = paras.filter((p) => !analyzeF(p).ok).length;
+    check(`Dokumenty bazy wiedzy: 0 z ${paras.length} akapitów blokowanych (czat i analiza)`, blockedChat === 0 && blockedAnalyze === 0, `czat ${blockedChat}, analiza ${blockedAnalyze}`);
+  } else {
+    console.log("   (folder baza-wiedzy/ niedostępny – pomijam sprawdzenie prawdziwych dokumentów)");
+  }
 }
 
 console.log(`\nWynik: ${ok} zaliczonych, ${bad} niezaliczonych.`);

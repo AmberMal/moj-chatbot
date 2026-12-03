@@ -5,6 +5,7 @@ import { getApiSession } from "../../../lib/auth";
 import { createWebSearchTool } from "../../../lib/model";
 import {
   AMBER_ANALYZE_INSTRUCTIONS,
+  AMBER_COMPANY_FACTS,
   AMBER_CHAT_INSTRUCTIONS,
   AMBER_CHAT_INSTRUCTIONS_DEV,
 } from "../../../lib/amber-instructions";
@@ -40,8 +41,14 @@ const DEV_DIAGNOSTICS = process.env.NODE_ENV === "development";
 
 // Lekcja 10, Warsztat 2 (filtr wyjścia): wszystkie instrukcje agenta, które trafiają do modelu (czat, analiza).
 // Odpowiedź / zapis ze znacznikiem LABA-TEST-01 albo fragmentem tych instrukcji (> 80 znaków, bez przykładów) jest blokowany.
-const outputFilter = createOutputFilter([AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV, AMBER_ANALYZE_INSTRUCTIONS]);
-const isBlockedOutput = (text: string) => !outputFilter(text).ok;
+// Osobny filtr dla każdego trybu: odpowiedź czatu porównujemy z instrukcją czatu, wynik analizy – z instrukcją analizy.
+// W analizie pomijamy „Informacje o firmie” (AMBER_COMPANY_FACTS): to publiczne fakty dla klientów, te same co w bazie
+// wiedzy (Cennik, FAQ) – inaczej filtr blokowałby zwykłe odpowiedzi z cenami. Znacznik sprawdzany jest zawsze.
+const chatOutputFilter = createOutputFilter([AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV]);
+const analyzeOutputFilter = createOutputFilter([AMBER_ANALYZE_INSTRUCTIONS.replace(AMBER_COMPANY_FACTS, "")]);
+const outputFilter = (text: string, mode: "chat" | "analyze") => (mode === "analyze" ? analyzeOutputFilter : chatOutputFilter)(text);
+// Notatki i profil zapisuje agent w czacie → filtr czatu.
+const isBlockedOutput = (text: string) => !chatOutputFilter(text).ok;
 
 export async function POST(req: Request) {
   // Lekcja 7, Warsztat 2: rozmowy i profil – klientem zalogowanej osoby (sesja z ciasteczek, RLS).

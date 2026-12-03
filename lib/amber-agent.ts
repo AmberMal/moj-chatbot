@@ -316,7 +316,8 @@ export type AgentDeps = {
   findManipulation?: (text: string) => string | null;
   // Lekcja 10, Warsztat 2 (filtr wyjścia): sprawdza gotową odpowiedź (czat, analiza). ok: false → zamiast odpowiedzi
   // „Nie mogę pokazać tej odpowiedzi” (na ekranie i w bazie). Brak = bez filtra (tylko testy).
-  outputFilter?: (text: string) => { ok: boolean; reason?: string };
+  // mode – osobny filtr dla czatu i analizy (każdy porównuje z instrukcją swojego trybu).
+  outputFilter?: (text: string, mode: "chat" | "analyze") => { ok: boolean; reason?: string };
 };
 
 // conversationId (lekcja 5) – numer rozmowy w bazie; jak stats służy tylko przeglądarce i nie wraca na serwer.
@@ -638,7 +639,7 @@ export function createAgentHandler(deps: AgentDeps) {
         return text(result.message, 502);
       }
       // Lekcja 10: filtr wyjścia także w analizie – wynik ze znacznikiem / fragmentem instrukcji nie trafia do przeglądarki.
-      const analyzeCheck = deps.outputFilter?.(JSON.stringify(result.output));
+      const analyzeCheck = deps.outputFilter?.(JSON.stringify(result.output), "analyze");
       if (analyzeCheck && !analyzeCheck.ok) {
         log(`[Amber] /api/agent analyze – filtr wyjścia zablokował wynik (${analyzeCheck.reason ?? "?"}).`);
         return text(AGENT_MESSAGES.outputBlocked, 502);
@@ -885,7 +886,7 @@ function streamChat({
       if ((hadError && !timedOut) || req.signal.aborted) {
         // Lekcja 10: także niepełna odpowiedź przechodzi przez filtr; zablokowana → tylko informacja o błędzie.
         const partial = done.map((s) => s.textOrder.map((id) => s.texts.get(id) ?? "").join("")).join("");
-        if (!req.signal.aborted && deps.outputFilter && !deps.outputFilter(partial).ok) {
+        if (!req.signal.aborted && deps.outputFilter && !deps.outputFilter(partial, "chat").ok) {
           for (const chunk of pending.splice(0)) if (chunk.type === "start" || chunk.type === "error") writer.write(chunk);
         } else {
           flush();
@@ -942,7 +943,7 @@ function streamChat({
         log(`[Amber] /api/agent – ${stepLimitMessage(stepLimit)} (podsumowanie: ${results.length} wyników).`);
       }
       // Lekcja 10, Warsztat 2 (filtr wyjścia): cała odpowiedź sprawdzona, zanim cokolwiek trafi do przeglądarki i bazy.
-      const outputCheck = deps.outputFilter ? deps.outputFilter(replyText) : { ok: true };
+      const outputCheck = deps.outputFilter ? deps.outputFilter(replyText, "chat") : { ok: true };
       const blocked = !outputCheck.ok;
       if (blocked) {
         log(`[Amber] /api/agent – filtr wyjścia zablokował odpowiedź (${outputCheck.reason ?? "?"}).`);

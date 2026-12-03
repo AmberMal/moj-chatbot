@@ -30,7 +30,8 @@ ZAKRES DZIAŁANIA:
 `.trim();
 
 // Fakty o firmie z „Knowledge Base 1.0” – tylko tryb analizy (w czacie są w dokumentach bazy wiedzy).
-const AMBER_COMPANY_FACTS = `
+// Lekcja 10: eksport – filtr wyjścia analizy pomija te publiczne fakty (te same są w bazie wiedzy).
+export const AMBER_COMPANY_FACTS = `
 INFORMACJE O FIRMIE:
 - Firma zajmuje się instalacją, serwisem i naprawą systemów zabezpieczeń.
 - Oferta obejmuje alarmy przeciwwłamaniowe, CCTV, komercyjne systemy przeciwpożarowe i kontrolę dostępu.
