@@ -391,6 +391,8 @@ export function createUploadApi(deps: {
   isAdmin?: (session: unknown) => boolean;
   // Lekcja 10: zwrot manipulacji / polecenie dla asystenta AI w dokumencie (lib/amber-blocked-phrases.ts) albo null.
   findInjection?: (text: string) => string | null;
+  // Lekcja 10, Warsztat 3: zapis blokady w security_events (rodzaj + krótki powód, bez treści dokumentu).
+  onSecurityEvent?: (session: unknown, kind: "odrzucony dokument" | "brak dostępu", reason: string) => Promise<void>;
 }) {
   const headers = { "Cache-Control": "no-store" };
   const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
@@ -410,7 +412,10 @@ export function createUploadApi(deps: {
     async GET(req: Request): Promise<Response> {
       const session = await deps.getSession(req);
       if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
-      if (deps.isAdmin && !deps.isAdmin(session)) return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
+      if (deps.isAdmin && !deps.isAdmin(session)) {
+        await deps.onSecurityEvent?.(session, "brak dostępu", "/api/upload GET bez uprawnień administratora");
+        return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
+      }
       const store = await deps.getStore();
       if (!store) return json({ komunikat: KNOWLEDGE_MESSAGES.notConfigured }, 503);
       try {
@@ -424,7 +429,10 @@ export function createUploadApi(deps: {
     async DELETE(req: Request): Promise<Response> {
       const session = await deps.getSession(req);
       if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
-      if (deps.isAdmin && !deps.isAdmin(session)) return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
+      if (deps.isAdmin && !deps.isAdmin(session)) {
+        await deps.onSecurityEvent?.(session, "brak dostępu", "/api/upload DELETE bez uprawnień administratora");
+        return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
+      }
       const body = (await readBody(req)) as { id?: unknown } | null;
       const id = body && typeof body === "object" ? body.id : undefined;
       if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) return json({ komunikat: KNOWLEDGE_MESSAGES.badRequest }, 400);
@@ -443,7 +451,10 @@ export function createUploadApi(deps: {
     async POST(req: Request): Promise<Response> {
       const session = await deps.getSession(req);
       if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
-      if (deps.isAdmin && !deps.isAdmin(session)) return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
+      if (deps.isAdmin && !deps.isAdmin(session)) {
+        await deps.onSecurityEvent?.(session, "brak dostępu", "/api/upload POST bez uprawnień administratora");
+        return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
+      }
       // Lekcja 10: limit zapytań – zaraz po sesji, przed walidacją i embeddingami.
       const limit = deps.rateLimit ? await deps.rateLimit(session) : null;
       if (limit && !limit.ok) return json({ komunikat: limit.message }, limit.status);
@@ -455,6 +466,7 @@ export function createUploadApi(deps: {
       const injection = deps.findInjection?.(`${check.title}\n${check.content}`) ?? null;
       if (injection) {
         console.warn(`[Amber] /api/upload – odrzucono dokument (zwrot: „${injection}”).`);
+        await deps.onSecurityEvent?.(session, "odrzucony dokument", "polecenie dla asystenta AI w dokumencie");
         return json({ komunikat: KNOWLEDGE_MESSAGES.injection(injection) }, 400);
       }
       const replace = (body as { zastap?: unknown }).zastap === true;

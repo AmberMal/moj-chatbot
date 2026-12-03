@@ -2,7 +2,7 @@ import { getApiSession, isAdminEmail } from "../../../lib/auth";
 import { rateLimitUserFrom, type UsageRecorder } from "../../../lib/amber-rate-limit";
 import { findDocumentInjection } from "../../../lib/amber-blocked-phrases";
 import { createUploadApi } from "../../../lib/amber-knowledge";
-import { getUserKnowledgeStore, rateLimitFor } from "../../../lib/supabase";
+import { getUserKnowledgeStore, logSecurityEvent, rateLimitFor } from "../../../lib/supabase";
 
 // Lekcja 6, Warsztat 2: baza wiedzy – GET lista dokumentów, POST import z postępem (fragmenty + embeddingi),
 // DELETE usunięcie dokumentu. Zawsze najpierw sesja (bez niej 401), dopiero potem baza i model.
@@ -28,6 +28,8 @@ function createApi() {
     isAdmin: (session) => isAdminEmail(rateLimitUserFrom(session)?.email),
     // Lekcja 10: dokument z poleceniem dla asystenta AI nie jest zapisywany (lista: lib/amber-blocked-phrases.ts).
     findInjection: findDocumentInjection,
+    // Lekcja 10, Warsztat 3: blokady do security_events.
+    onSecurityEvent: (session, kind, reason) => logSecurityEvent(session, kind, reason),
   });
 }
 

@@ -18,6 +18,7 @@ import { createKnowledgeStore, createSupabaseKnowledgeDb, type KnowledgeStore } 
 import { getEmbedder } from "./model";
 import { createSearchKnowledgeTool, createSupabaseMatchChunks } from "./amber-knowledge-search";
 import { createSupabaseNotesDb, type NotesDb } from "./amber-notes";
+import { createSupabaseSecurityEventsDb, recordSecurityEvent, type SecurityEventKind } from "./amber-security-events";
 import {
   checkRateLimit,
   createSupabaseUsageDb,
@@ -127,10 +128,23 @@ export async function insertWebhookReaction(row: {
 // bez polityk, więc czyta ją i zapisuje tylko serwer kluczem secret – i to dopiero PO sprawdzeniu zalogowanej osoby
 // (funkcja dostaje jej sesję). Użytkownik nie może skasować ani zmienić własnego licznika.
 export function rateLimitFor(endpoint: RateLimitEndpoint) {
-  return (session: unknown): Promise<RateLimitDecision> => {
+  return async (session: unknown): Promise<RateLimitDecision> => {
     const client = getSupabase();
-    return checkRateLimit(rateLimitUserFrom(session), endpoint, { db: client ? createSupabaseUsageDb(client) : null });
+    const user = rateLimitUserFrom(session);
+    const decision = await checkRateLimit(user, endpoint, { db: client ? createSupabaseUsageDb(client) : null });
+    // Lekcja 10, Warsztat 3: przekroczenie limitu → security_events (najwyżej raz na 10 min na osobę i rodzaj limitu).
+    if (!decision.ok && decision.kind) {
+      await logSecurityEvent(session, decision.kind === "dzienny" ? "limit dzienny" : "limit godzinowy", `${endpoint}`);
+    }
+    return decision;
   };
+}
+
+// Lekcja 10, Warsztat 3: zdarzenie bezpieczeństwa (security_events) – klucz secret, tylko serwer, PO sprawdzeniu sesji.
+// session: wynik getApiSession() albo getCurrentUser(). Zapisujemy rodzaj i krótki powód – bez treści wiadomości.
+export async function logSecurityEvent(session: unknown, kind: SecurityEventKind, reason: string): Promise<void> {
+  const client = getSupabase();
+  await recordSecurityEvent(client ? createSupabaseSecurityEventsDb(client) : null, rateLimitUserFrom(session), kind, reason);
 }
 
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.

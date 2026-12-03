@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, isAdminEmail } from "../../lib/auth";
 import { loginUrl } from "../../lib/amber-auth-redirect";
 import { KNOWLEDGE_MESSAGES, type DocumentSummary } from "../../lib/amber-knowledge";
-import { getUserKnowledgeStore } from "../../lib/supabase";
+import { getUserKnowledgeStore, logSecurityEvent } from "../../lib/supabase";
 import UploadForm from "./upload-form";
 
 // Lekcja 6, Warsztat 2: strona do wklejania dokumentów do bazy wiedzy + lista dokumentów (Standard).
@@ -17,6 +17,7 @@ export default async function UploadPage() {
 
   // Lekcja 10, Warsztat 2: dokumenty dodaje tylko administrator (ADMIN_EMAILS) – sprawdzane na serwerze, przed bazą.
   if (!isAdminEmail(user.email)) {
+    await logSecurityEvent(user, "brak dostępu", "strona /upload bez uprawnień administratora");
     return (
       <main className="chat profile-page upload-page">
         <div className="toolbar">

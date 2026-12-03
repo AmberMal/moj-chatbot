@@ -296,7 +296,7 @@ console.log("\n=== 7. Kod źródłowy i spójność list narzędzi ===");
   const instr = read("lib/amber-instructions.ts");
   check("zapiszProfil na wszystkich listach (agent, historia, części narzędzi)", AGENT_TOOL_NAMES.includes("zapiszProfil") &&
     HISTORY_TOOL_NAMES.includes("zapiszProfil") && AGENT_TOOL_PART_TYPES.includes("tool-zapiszProfil"));
-  check("Narzędzie dodawane tylko przy skonfigurowanej bazie", route.includes("if (profileStore) tools.zapiszProfil = createProfileTool(profileStore, isBlockedOutput)"));
+  check("Narzędzie dodawane tylko przy skonfigurowanej bazie", route.includes("if (profileStore) tools.zapiszProfil = createProfileTool(profileStore, blockedWrite(\"profil\"))"));
   check("Profil dołączany do instrukcji w /api/agent", route.includes("profileInstructions: async () =>"));
   check("Etykieta w czacie", ui.includes('zapiszProfil: "👤 zapiszProfil"'));
   check("Zasada „Państwo” w instrukcjach bez zmian (forma Pani/Pan – później)", instr.includes("Zwracaj się do klienta w formie „Państwo”"));

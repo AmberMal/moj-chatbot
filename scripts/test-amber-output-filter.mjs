@@ -126,7 +126,7 @@ console.log("\n=== 3. Analiza JSON i zapisy narzędzi ===");
 {
   const route = read("app/api/agent/route.ts");
   check("route.ts: osobny filtr czatu i analizy; analiza bez faktów o firmie", /createOutputFilter\(\[AMBER_CHAT_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS_DEV\]\)/.test(route) && /createOutputFilter\(\[AMBER_ANALYZE_INSTRUCTIONS\.replace\(AMBER_COMPANY_FACTS, ""\)\]\)/.test(route) && /mode === "analyze" \? analyzeOutputFilter : chatOutputFilter/.test(route));
-  check("route.ts: filtr dla czatu/analizy oraz notatek i profilu", /outputFilter,/.test(route) && /createNotesTool\(userStores\.notes, isBlockedOutput\)/.test(route) && /createProfileTool\(profileStore, isBlockedOutput\)/.test(route));
+  check("route.ts: filtr dla czatu/analizy oraz notatek i profilu", /outputFilter,/.test(route) && /createNotesTool\(userStores\.notes, blockedWrite\("notatka"\)\)/.test(route) && /createProfileTool\(profileStore, blockedWrite\("profil"\)\)/.test(route) && /const blocked = isBlockedOutput\(text\);/.test(route));
 }
 
 console.log("\n=== 4. Bez fałszywych alarmów: dokumenty bazy wiedzy (Cennik, FAQ, Regulamin) ===");

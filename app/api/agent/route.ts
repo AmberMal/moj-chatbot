@@ -28,7 +28,7 @@ import {
   signAgentChatTurn,
 } from "../../../lib/amber-history";
 import { createAgentHandler } from "../../../lib/amber-agent";
-import { createUserStores, rateLimitFor } from "../../../lib/supabase";
+import { createUserStores, logSecurityEvent, rateLimitFor } from "../../../lib/supabase";
 import { findAlarmSecret, findManipulation } from "../../../lib/amber-blocked-phrases";
 import { createOutputFilter } from "../../../lib/amber-output-filter";
 import { withUsageRecording } from "../../../lib/amber-usage";
@@ -66,6 +66,12 @@ export async function POST(req: Request) {
       if (!apiKey || !modelId) return null;
       const openrouter = createOpenRouter({ apiKey });
 
+      // Lekcja 10: zapis notatki / profilu zatrzymany przez filtr wyjścia → także ślad w security_events.
+      const blockedWrite = (what: string) => (text: string) => {
+        const blocked = isBlockedOutput(text);
+        if (blocked) void logSecurityEvent(session, "zatrzymana odpowiedź", `zapis: ${what} (filtr wyjścia)`);
+        return blocked;
+      };
       // Lekcja 10: wiersz api_usage obrazu (osobne zapytanie w limicie).
       let imageUsage: UsageRecorder | undefined;
       // Generowanie obrazu: osobny klient, który odczytuje pole "model" z odpowiedzi API (jeśli API je poda).
@@ -114,11 +120,11 @@ export async function POST(req: Request) {
         kalkulator,
         czas,
         // Lekcja 10: notatki w bazie (tabela notes) połączeniem zalogowanej osoby – właściciela wyznacza sesja, nie model.
-        notatki: createNotesTool(userStores.notes, isBlockedOutput),
+        notatki: createNotesTool(userStores.notes, blockedWrite("notatka")),
       };
       // Lekcja 5, Warsztat 3: zapis faktów o kliencie w user_profiles (tylko gdy Supabase jest skonfigurowany).
       const profileStore = userStores.profile;
-      if (profileStore) tools.zapiszProfil = createProfileTool(profileStore, isBlockedOutput);
+      if (profileStore) tools.zapiszProfil = createProfileTool(profileStore, blockedWrite("profil"));
       // Lekcja 6, Warsztat 3: wyszukiwanie w bazie wiedzy (embedding pytania + match_chunks w Supabase).
       const searchKnowledgeTool = userStores.searchKnowledgeTool;
       if (searchKnowledgeTool) tools.searchKnowledge = searchKnowledgeTool;
@@ -140,6 +146,8 @@ export async function POST(req: Request) {
     findManipulation,
     // Lekcja 10 (Dla szybkich): kodów / PIN-ów / haseł do alarmu nie przyjmujemy w czacie.
     findAlarmSecret,
+    // Lekcja 10, Warsztat 3: blokady wejścia i wyjścia do security_events (bez treści wiadomości).
+    onSecurityEvent: (session, kind, reason) => logSecurityEvent(session, kind, reason),
     // Lekcja 10: filtr wyjścia – czat i analiza (cała odpowiedź sprawdzana przed wysłaniem).
     outputFilter,
     // Lekcja 5, Warsztat 2: zapis rozmów w Supabase (po sprawdzeniu sesji i po zakończeniu odpowiedzi).

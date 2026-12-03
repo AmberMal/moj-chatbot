@@ -116,7 +116,7 @@ const convFile = read("lib/amber-conversations.ts"), profFile = read("lib/amber-
 check("Aplikacja nie wysyła user_id (wpisuje go baza)", !/user_id/.test(convFile) && !/user_id/.test(profFile));
 const agentRouteFile = read("app/api/agent/route.ts");
 check("Agent: zapiszProfil, profil w instrukcjach i zapis rozmów – magazyny zalogowanej osoby",
-  agentRouteFile.includes("createUserStores(await createSupabaseServerClient())") && agentRouteFile.includes("createProfileTool(profileStore, isBlockedOutput)") &&
+  agentRouteFile.includes("createUserStores(await createSupabaseServerClient())") && agentRouteFile.includes("createProfileTool(profileStore, blockedWrite(\"profil\"))") &&
   agentRouteFile.includes("const store = userStores.profile") && agentRouteFile.includes("conversations: () => userStores.conversations"));
 check("Endpointy i strony: getUserConversationStore / getUserProfileStore", ["app/api/conversations/latest/route.ts", "app/api/conversations/[id]/route.ts", "app/history/page.tsx"].every((f) => read(f).includes("getUserConversationStore")) &&
   ["app/api/profile/route.ts", "app/profile/page.tsx"].every((f) => read(f).includes("getUserProfileStore")));

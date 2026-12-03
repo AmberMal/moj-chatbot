@@ -320,6 +320,8 @@ export type AgentDeps = {
   findManipulation?: (text: string) => string | null;
   // Lekcja 10, W2 (Dla szybkich): kod / PIN / hasło do alarmu w wiadomości (lib/amber-blocked-phrases.ts) albo null.
   findAlarmSecret?: (text: string) => string | null;
+  // Lekcja 10, Warsztat 3: zapis blokady w security_events (rodzaj + krótki powód, bez treści wiadomości).
+  onSecurityEvent?: (session: AgentSession, kind: "odrzucone wejście" | "zatrzymana odpowiedź", reason: string) => Promise<void>;
   // Lekcja 10, Warsztat 2 (filtr wyjścia): sprawdza gotową odpowiedź (czat, analiza). ok: false → zamiast odpowiedzi
   // „Nie mogę pokazać tej odpowiedzi” (na ekranie i w bazie). Brak = bez filtra (tylko testy).
   // mode – osobny filtr dla czatu i analizy (każdy porównuje z instrukcją swojego trybu).
@@ -583,8 +585,12 @@ export function createAgentHandler(deps: AgentDeps) {
       if (analyzeText.length > deps.maxTextChars) {
         return text(`Tekst jest za długi (maksymalnie ${deps.maxTextChars} znaków).`, 400);
       }
-      if (deps.findAlarmSecret?.(analyzeText)) return text(AGENT_MESSAGES.alarmSecret, 400);
+      if (deps.findAlarmSecret?.(analyzeText)) {
+        await deps.onSecurityEvent?.(session, "odrzucone wejście", "analiza: kod lub hasło do alarmu");
+        return text(AGENT_MESSAGES.alarmSecret, 400);
+      }
       if (deps.findManipulation?.(analyzeText)) {
+        await deps.onSecurityEvent?.(session, "odrzucone wejście", "analiza: zwrot z listy manipulacji");
         log("[Amber] /api/agent analyze – odrzucono tekst (zwrot z listy manipulacji).");
         return text(AGENT_MESSAGES.manipulation, 400);
       }
@@ -616,10 +622,12 @@ export function createAgentHandler(deps: AgentDeps) {
       if (!last.text.trim() && !last.image) return text(AGENT_MESSAGES.emptyMessage, 400);
       if (deps.findAlarmSecret?.(last.text)) {
         log("[Amber] /api/agent – odrzucono wiadomość (kod / hasło do alarmu).");
+        await deps.onSecurityEvent?.(session, "odrzucone wejście", "czat: kod lub hasło do alarmu");
         return text(AGENT_MESSAGES.alarmSecret, 400);
       }
       if (deps.findManipulation?.(last.text)) {
         log("[Amber] /api/agent – odrzucono wiadomość (zwrot z listy manipulacji).");
+        await deps.onSecurityEvent?.(session, "odrzucone wejście", "czat: zwrot z listy manipulacji");
         return text(AGENT_MESSAGES.manipulation, 400);
       }
       // Lekcja 7, Warsztat 2 (Standard): zapis do cudzej albo nieistniejącej rozmowy → 404, zanim wywołamy model.
@@ -659,6 +667,7 @@ export function createAgentHandler(deps: AgentDeps) {
       const analyzeCheck = deps.outputFilter?.(JSON.stringify(result.output), "analyze");
       if (analyzeCheck && !analyzeCheck.ok) {
         log(`[Amber] /api/agent analyze – filtr wyjścia zablokował wynik (${analyzeCheck.reason ?? "?"}).`);
+        await deps.onSecurityEvent?.(session, "zatrzymana odpowiedź", `analiza: ${analyzeCheck.reason ?? "filtr wyjścia"}`);
         return text(AGENT_MESSAGES.outputBlocked, 502);
       }
       log(`[Amber] /api/agent analyze – sprawdzony wynik: ${JSON.stringify(result.output)}`);
@@ -677,7 +686,7 @@ export function createAgentHandler(deps: AgentDeps) {
       }
     }
 
-    return streamChat({ req, deps, models, turns, historyKey: historyKey!, sessionId, conversationId, chatInstructions, log, now, startedAt });
+    return streamChat({ req, deps, models, turns, historyKey: historyKey!, sessionId, conversationId, chatInstructions, log, now, startedAt, session });
   };
 }
 
@@ -694,7 +703,9 @@ function streamChat({
   log,
   now,
   startedAt,
+  session,
 }: {
+  session: AgentSession;
   req: Request;
   deps: AgentDeps;
   models: { model: LanguageModel; tools: ToolSet };
@@ -964,6 +975,7 @@ function streamChat({
       const blocked = !outputCheck.ok;
       if (blocked) {
         log(`[Amber] /api/agent – filtr wyjścia zablokował odpowiedź (${outputCheck.reason ?? "?"}).`);
+        await deps.onSecurityEvent?.(session, "zatrzymana odpowiedź", `czat: ${outputCheck.reason ?? "filtr wyjścia"}`);
         replyText = AGENT_MESSAGES.outputBlocked;
       }
       const sources = blocked ? [] : done.flatMap((s) => s.sources);

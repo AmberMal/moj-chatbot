@@ -157,7 +157,7 @@ console.log("\n=== 6. Połączenie w aplikacji (pliki) ===");
   check("Narzędzie obrazu: odmowa limitu → bez wywołania modelu obrazów", /const refused = beforeGenerate \? await beforeGenerate\(\) : null;\s*if \(refused\) return \{ ok: false, error: refused \};\s*const result = await generateAmberImage/.test(img));
   check("Cron i webhook BEZ limitu zapytań (chroni je sekret)", !/rateLimit/.test(read("app/api/cron/morning/route.ts")) && !/rateLimit/.test(read("app/api/webhook/route.ts")));
   const sb = read("lib/supabase.ts");
-  check("Licznik: klucz secret (getSupabase) tylko w rateLimitFor, po sesji", /export function rateLimitFor\(endpoint: RateLimitEndpoint\) \{\s*return \(session: unknown\)[^]*getSupabase\(\)/.test(sb));
+  check("Licznik: klucz secret (getSupabase) tylko w rateLimitFor, po sesji", /export function rateLimitFor\(endpoint: RateLimitEndpoint\) \{\s*return async \(session: unknown\)[^]*getSupabase\(\)/.test(sb));
   check("lib/amber-rate-limit.ts sam nie łączy się z bazą (bez getSupabase)", !/getSupabase/.test(read("lib/amber-rate-limit.ts")));
   check("AGENTS.md: wyjątek api_usage (klucz secret, RLS bez polityk)", /api_usage[^\n]*klucza secret/.test(read("AGENTS.md")));
   const ex = read(".env.example");
