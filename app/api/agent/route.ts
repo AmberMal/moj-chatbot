@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     // 1. Zalogowana osoba – sprawdzana jako pierwsza (zweryfikowana sesja Supabase; bez niej 401).
     getSession: () => getApiSession(),
     // 2. Model i narzędzia – dopiero po sprawdzeniu sesji.
-    createModels: ({ sessionId }) => {
+    createModels: () => {
       const apiKey = process.env.OPENROUTER_API_KEY;
       const modelId = process.env.OPENROUTER_MODEL;
       if (!apiKey || !modelId) return null;
@@ -84,7 +84,8 @@ export async function POST(req: Request) {
         przestepczosc: createCrimeTool({}, { areaCheck: checkArea }),
         kalkulator,
         czas,
-        notatki: createNotesTool(sessionId),
+        // Lekcja 10: notatki w bazie (tabela notes) połączeniem zalogowanej osoby – właściciela wyznacza sesja, nie model.
+        notatki: createNotesTool(userStores.notes),
       };
       // Lekcja 5, Warsztat 3: zapis faktów o kliencie w user_profiles (tylko gdy Supabase jest skonfigurowany).
       const profileStore = userStores.profile;

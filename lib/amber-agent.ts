@@ -452,8 +452,8 @@ export function describeToolResult(r: StepResult): string | null {
       return `czas (${str(o.strefa)}): ${str(o.data)}, ${str(o.dzienTygodnia)}, ${str(o.godzina)}`;
     case "notatki":
       return o.akcja === "zapisz"
-        ? `notatki: zapisano „${str((o.zapisano as Record<string, unknown> | undefined)?.tresc)}” (notatki są tymczasowe)`
-        : `notatki: ${Array.isArray(o.notatki) ? o.notatki.length : 0} zapisanych (notatki są tymczasowe)`;
+        ? `notatki: zapisano „${str((o.zapisano as Record<string, unknown> | undefined)?.tresc)}”`
+        : `notatki: ${Array.isArray(o.notatki) ? o.notatki.length : 0} zapisanych`;
     case "diagnostyka":
       return `diagnostyka: konfiguracja kompletna: ${str(o.konfiguracjaKompletna)}`;
     case "sprawdzObszar":

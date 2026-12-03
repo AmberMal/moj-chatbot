@@ -17,6 +17,7 @@ import { createProfileStore, createSupabaseProfileDb, type ProfileStore } from "
 import { createKnowledgeStore, createSupabaseKnowledgeDb, type KnowledgeStore } from "./amber-knowledge";
 import { getEmbedder } from "./model";
 import { createSearchKnowledgeTool, createSupabaseMatchChunks } from "./amber-knowledge-search";
+import { createSupabaseNotesDb, type NotesDb } from "./amber-notes";
 import { createSupabaseServerClient } from "./supabase-auth/server";
 
 let cached: SupabaseClient | null = null;
@@ -120,8 +121,9 @@ export function createUserStores(userClient: SupabaseClient | null): {
   profile: ProfileStore | null;
   knowledge: KnowledgeStore | null;
   searchKnowledgeTool: ReturnType<typeof createSearchKnowledgeTool> | null;
+  notes: NotesDb | null;
 } {
-  if (!userClient) return { conversations: null, profile: null, knowledge: null, searchKnowledgeTool: null };
+  if (!userClient) return { conversations: null, profile: null, knowledge: null, searchKnowledgeTool: null, notes: null };
   const embed = getEmbedder();
   return {
     conversations: createConversationStore(createSupabaseConversationDb(userClient)),
@@ -130,6 +132,8 @@ export function createUserStores(userClient: SupabaseClient | null): {
     knowledge: createKnowledgeStore(createSupabaseKnowledgeDb(userClient), embed),
     // Narzędzie agenta searchKnowledge (null = brak modelu embeddingów).
     searchKnowledgeTool: embed ? createSearchKnowledgeTool({ embed, matchChunks: createSupabaseMatchChunks(userClient) }) : null,
+    // Lekcja 10: notatki klienta w tabeli notes (RLS „tylko wlasne notatki”) – zamiast pamięci serwera.
+    notes: createSupabaseNotesDb(userClient),
   };
 }
 

@@ -1,7 +1,9 @@
 // Lekcja 4: narzędzia lokalne agenta (bez internetu): kalkulator, czas, notatki, diagnostyka.
+// Od lekcji 10 notatki zapisuje baza (tabela notes, połączenie zalogowanej osoby) – patrz lib/amber-notes.ts.
 // Działają tylko na serwerze. Żadne nie wykonuje kodu wpisanego przez użytkownika ani nie zwraca sekretów.
 
 import { jsonSchema, tool, type ToolSet } from "ai";
+import type { NoteRow, NotesDb } from "./amber-notes";
 
 // Godzina pobrania / obliczenia – czas Londynu (np. „12.11.2026, 18:30:05”).
 export function fetchedAtLabel(date: Date = new Date()): string {
@@ -157,55 +159,64 @@ export const czas = tool({
 });
 
 // ---------------------------------------------------------------------------
-// notatki – osobne dla każdej sesji, TYLKO w pamięci serwera (tymczasowe)
+// notatki – Lekcja 10: w tabeli notes w Supabase (lib/amber-notes.ts), osobno dla każdego konta.
+// Wcześniej (lekcja 4) w pamięci serwera – znikały po restarcie. Danych osób nie trzymamy w pamięci serwera.
 // ---------------------------------------------------------------------------
 export const MAX_NOTES = 50;
 export const MAX_NOTE_CHARS = 500;
-const MAX_SESSIONS = 500;
 export type Note = { nr: number; tresc: string; zapisano: string };
-export type NotesStore = Map<string, Note[]>;
-export const NOTES_TEMPORARY_INFO =
-  "Notatki są tymczasowe – trzymane w pamięci serwera i mogą zniknąć w każdej chwili (np. po restarcie).";
-
-// Wspólny magazyn procesu serwera (klucz = identyfikator sesji).
-const globalStore: NotesStore = new Map();
+export const NOTES_INFO = "Notatki są zapisane na koncie klienta – widzi je tylko on.";
+export const NOTES_MESSAGES = {
+  unavailable: "Notatki są teraz niedostępne (brak połączenia z bazą).",
+  dbError: "Nie udało się odczytać ani zapisać notatek. Spróbuj ponownie za chwilę.",
+};
 
 export type NotesResult =
   | { ok: true; akcja: "zapisz"; zapisano: Note; liczbaNotatek: number; uwaga: string; pobrano: string }
   | { ok: true; akcja: "pokaz"; notatki: Note[]; uwaga: string; pobrano: string }
   | { ok: false; komunikat: string; pobrano: string };
 
-export function runNotes(
-  store: NotesStore,
-  sessionKey: string,
+const toNote = (row: NoteRow, index: number): Note => ({
+  nr: index + 1,
+  tresc: row.content,
+  zapisano: fetchedAtLabel(new Date(row.created_at)),
+});
+
+export async function runNotes(
+  db: NotesDb | null,
   input: { akcja: "zapisz" | "pokaz"; tresc?: string },
   now = new Date(),
-): NotesResult {
+): Promise<NotesResult> {
   const pobrano = fetchedAtLabel(now);
-  const list = store.get(sessionKey) ?? [];
-  if (input.akcja === "pokaz") {
-    return { ok: true, akcja: "pokaz", notatki: list.slice(), uwaga: NOTES_TEMPORARY_INFO, pobrano };
+  if (!db) return { ok: false, komunikat: NOTES_MESSAGES.unavailable, pobrano };
+  try {
+    if (input.akcja === "pokaz") {
+      const rows = await db.list(MAX_NOTES);
+      return { ok: true, akcja: "pokaz", notatki: rows.map(toNote), uwaga: NOTES_INFO, pobrano };
+    }
+    const tresc = (input.tresc ?? "").trim();
+    if (!tresc) return { ok: false, komunikat: "Podaj treść notatki do zapisania.", pobrano };
+    if (tresc.length > MAX_NOTE_CHARS) return { ok: false, komunikat: `Notatka może mieć najwyżej ${MAX_NOTE_CHARS} znaków.`, pobrano };
+    const count = await db.count();
+    if (count >= MAX_NOTES) {
+      return { ok: false, komunikat: `Osiągnięto limit ${MAX_NOTES} notatek na koncie.`, pobrano };
+    }
+    const row = await db.insert(tresc);
+    return { ok: true, akcja: "zapisz", zapisano: toNote(row, count), liczbaNotatek: count + 1, uwaga: NOTES_INFO, pobrano };
+  } catch (error) {
+    const details = error instanceof Error ? error.message : String(error);
+    console.error(`[Amber] notatki – błąd bazy: ${details.slice(0, 200)}`);
+    return { ok: false, komunikat: NOTES_MESSAGES.dbError, pobrano };
   }
-  const tresc = (input.tresc ?? "").trim();
-  if (!tresc) return { ok: false, komunikat: "Podaj treść notatki do zapisania.", pobrano };
-  if (list.length >= MAX_NOTES) {
-    return { ok: false, komunikat: `Osiągnięto limit ${MAX_NOTES} notatek w tej sesji.`, pobrano };
-  }
-  if (!store.has(sessionKey) && store.size >= MAX_SESSIONS) {
-    const oldest = store.keys().next().value;
-    if (oldest !== undefined) store.delete(oldest);
-  }
-  const note: Note = { nr: list.length + 1, tresc, zapisano: pobrano };
-  store.set(sessionKey, [...list, note]);
-  return { ok: true, akcja: "zapisz", zapisano: note, liczbaNotatek: list.length + 1, uwaga: NOTES_TEMPORARY_INFO, pobrano };
 }
 
-export function createNotesTool(sessionKey: string, store: NotesStore = globalStore) {
+// db = notatki zalogowanej osoby (createUserStores → notes). null = brak Supabase → komunikat „niedostępne”.
+export function createNotesTool(db: NotesDb | null) {
   return tool({
     description:
-      "Zapisuje krótką notatkę klienta (akcja: zapisz, treść do 500 znaków) albo pokazuje notatki zapisane w tej sesji (akcja: pokaz). " +
-      "Użyj, gdy klient wyraźnie prosi o zapisanie lub pokazanie notatek. Notatki są TYMCZASOWE (pamięć serwera) – " +
-      "zawsze uprzedź klienta, że mogą zniknąć, i nie przedstawiaj ich jako trwałej pamięci.",
+      "Zapisuje krótką notatkę klienta (akcja: zapisz, treść do 500 znaków) albo pokazuje jego zapisane notatki (akcja: pokaz). " +
+      "Użyj tylko wtedy, gdy klient wyraźnie prosi o zapisanie lub pokazanie notatek. Notatki są zapisane na koncie klienta " +
+      "i widzi je tylko on.",
     inputSchema: jsonSchema<{ akcja: "zapisz" | "pokaz"; tresc?: string }>(
       {
         type: "object",
@@ -227,7 +238,7 @@ export function createNotesTool(sessionKey: string, store: NotesStore = globalSt
         },
       },
     ),
-    execute: async (input) => runNotes(store, sessionKey, input),
+    execute: async (input) => runNotes(db, input),
   });
 }
 

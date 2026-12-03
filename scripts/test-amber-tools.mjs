@@ -105,6 +105,20 @@ const neverAnswers = (_url, init) =>
 const networkDown = () => Promise.reject(new TypeError("fetch failed"));
 
 // ---------------------------------------------------------------------------
+// Lekcja 10: udawana tabela notes jednego konta (w prawdziwej bazie RLS pokazuje tylko wiersze zalogowanej osoby).
+function fakeNotesDb() {
+  const db = { rows: [], inserted: [] };
+  db.list = async (limit) => db.rows.slice(0, limit);
+  db.count = async () => db.rows.length;
+  db.insert = async (content) => {
+    db.inserted.push(content);
+    const row = { id: db.rows.length + 1, created_at: "2026-12-03T18:00:00Z", content };
+    db.rows.push(row);
+    return row;
+  };
+  return db;
+}
+
 console.log("\n=== 1. pogoda (Open-Meteo) ===");
 const GEO = { results: [{ name: "Londyn", latitude: 51.5, longitude: -0.12, country: "Wielka Brytania", timezone: "Europe/London" }] };
 const FORECAST = {
@@ -309,24 +323,33 @@ console.log("\n=== 6. czas ===");
 }
 
 // ---------------------------------------------------------------------------
-console.log("\n=== 7. notatki (pamięć serwera, osobno dla sesji) ===");
+console.log("\n=== 7. notatki (Lekcja 10: tabela notes, osobno dla każdego konta – udawana baza) ===");
 {
-  const store = new Map();
-  const a1 = runNotes(store, "sesjaA", { akcja: "zapisz", tresc: "  Zadzwonić w piątek  " }, NOW);
-  check("Zapis notatki (bez spacji na brzegach)", a1.ok && a1.akcja === "zapisz" && a1.zapisano.tresc === "Zadzwonić w piątek" && a1.zapisano.nr === 1);
-  check("Odpowiedź zawiera uwagę, że notatki są tymczasowe", a1.ok && /tymczasowe/.test(a1.uwaga));
-  runNotes(store, "sesjaA", { akcja: "zapisz", tresc: "Kod SW19" }, NOW);
-  const listA = runNotes(store, "sesjaA", { akcja: "pokaz" }, NOW);
-  check("Pokaż: 2 notatki sesji A", listA.ok && listA.notatki.length === 2);
-  const listB = runNotes(store, "sesjaB", { akcja: "pokaz" }, NOW);
-  check("Sesja B nie widzi notatek sesji A", listB.ok && listB.notatki.length === 0);
-  check("Pusta notatka → komunikat", !runNotes(store, "sesjaA", { akcja: "zapisz", tresc: "   " }, NOW).ok);
-  for (let i = 0; i < MAX_NOTES - 2; i++) runNotes(store, "sesjaC", { akcja: "zapisz", tresc: `n${i}` }, NOW);
-  runNotes(store, "sesjaC", { akcja: "zapisz", tresc: "a" }, NOW);
-  runNotes(store, "sesjaC", { akcja: "zapisz", tresc: "b" }, NOW);
-  const over = runNotes(store, "sesjaC", { akcja: "zapisz", tresc: "51." }, NOW);
-  check(`Limit ${MAX_NOTES} notatek → komunikat`, !over.ok && over.komunikat.includes("limit 50") && store.get("sesjaC").length === 50);
-  const v = createNotesTool("x", new Map()).inputSchema.validate;
+  const dbA = fakeNotesDb();
+  const dbB = fakeNotesDb();
+  const a1 = await runNotes(dbA, { akcja: "zapisz", tresc: "  Zadzwonić w piątek  " }, NOW);
+  check("Zapis notatki (bez spacji na brzegach)", a1.ok && a1.akcja === "zapisz" && a1.zapisano.tresc === "Zadzwonić w piątek" && a1.zapisano.nr === 1 && dbA.rows[0].content === "Zadzwonić w piątek");
+  check("Odpowiedź mówi, że notatki są na koncie klienta (nie „tymczasowe”)", a1.ok && /na koncie klienta/.test(a1.uwaga) && !/tymczasowe/.test(a1.uwaga));
+  check("Zapis: do bazy idzie tylko treść (bez user_id – wpisuje go baza)", JSON.stringify(dbA.inserted[0]) === JSON.stringify("Zadzwonić w piątek"));
+  await runNotes(dbA, { akcja: "zapisz", tresc: "Kod SW19" }, NOW);
+  const listA = await runNotes(dbA, { akcja: "pokaz" }, NOW);
+  check("Pokaż: 2 notatki konta A", listA.ok && listA.notatki.length === 2 && listA.notatki[1].nr === 2);
+  const listB = await runNotes(dbB, { akcja: "pokaz" }, NOW);
+  check("Konto B nie widzi notatek konta A", listB.ok && listB.notatki.length === 0);
+  check("Pusta notatka → komunikat", !(await runNotes(dbA, { akcja: "zapisz", tresc: "   " }, NOW)).ok);
+  const dbC = fakeNotesDb();
+  for (let i = 0; i < MAX_NOTES; i++) await runNotes(dbC, { akcja: "zapisz", tresc: `n${i}` }, NOW);
+  const over = await runNotes(dbC, { akcja: "zapisz", tresc: "51." }, NOW);
+  check(`Limit ${MAX_NOTES} notatek na koncie → komunikat`, !over.ok && over.komunikat.includes("limit 50") && dbC.rows.length === 50);
+  const none = await runNotes(null, { akcja: "pokaz" }, NOW);
+  check("Brak bazy → „niedostępne”, bez pamięci serwera", !none.ok && /niedostępne/.test(none.komunikat));
+  const broken = await runNotes({ list: async () => { throw new Error("x"); }, count: async () => 0, insert: async () => { throw new Error("x"); } }, { akcja: "pokaz" }, NOW);
+  check("Błąd bazy → komunikat po polsku", !broken.ok && /Spróbuj ponownie/.test(broken.komunikat));
+  const src = readFileSync(new URL("../lib/amber-tools-local.ts", import.meta.url), "utf8");
+  check("Brak notatek w pamięci serwera (globalStore / new Map)", !/globalStore/.test(src) && !/new Map\(/.test(src));
+  const notesSrc = readFileSync(new URL("../lib/amber-notes.ts", import.meta.url), "utf8");
+  check("Notatki: tabela notes, bez klucza secret i bez user_id w zapisie", /from\("notes"\)/.test(notesSrc) && !/SECRET|getSupabase\(/.test(notesSrc) && !/user_id/.test(notesSrc.replace(/^\s*\/\/.*$/gm, "")));
+  const v = createNotesTool(null).inputSchema.validate;
   check(`Schemat: notatka > ${MAX_NOTE_CHARS} znaków odrzucona`, (await v({ akcja: "zapisz", tresc: "a".repeat(501) })).success === false);
   check("Schemat: 500 znaków przyjęte", (await v({ akcja: "zapisz", tresc: "a".repeat(500) })).success === true);
   check("Schemat: nieznana akcja (usun) odrzucona", (await v({ akcja: "usun" })).success === false);
@@ -369,7 +392,7 @@ function chatModel(steps) {
   });
 }
 const call = (id, toolName, input) => ({ type: "tool-call", toolCallId: id, toolName, input: JSON.stringify(input) });
-const NOTES = new Map();
+const NOTES = fakeNotesDb();
 const API_FETCH = fakeFetch([
   ["geocoding-api", GEO],
   ["api.open-meteo.com/v1/forecast", FORECAST],
@@ -396,7 +419,7 @@ function handler(model) {
         wikipedia: createWikipediaTool(opts),
         kalkulator,
         czas,
-        notatki: createNotesTool(sessionId, NOTES),
+        notatki: createNotesTool(NOTES),
         diagnostyka: createDiagnosticsTool({ env: FAKE_ENV }),
       };
       return { model, tools };
@@ -451,7 +474,7 @@ const output = (message, name) => message.parts.find((p) => p.type === `tool-${n
   check("Etykiety: wszystkie 8 nowych narzędzi", JSON.stringify(tools) === JSON.stringify(["czas", "pogoda", "waluty", "swieta", "wikipedia", "kalkulator", "notatki", "diagnostyka"]), JSON.stringify(tools));
   check("Etykiety są na liście dozwolonych w historii", tools.every((t) => HISTORY_TOOL_NAMES.includes(t)));
   check("Wyniki narzędzi dotarły do przeglądarki", output(message, "czas")?.strefa === "Europe/Warsaw" && output(message, "pogoda")?.opis === "deszcz" && output(message, "waluty")?.kwotaPLN === 425.12 && output(message, "swieta")?.kraj === "GB" && output(message, "wikipedia")?.tytul === "Alarm" && output(message, "kalkulator")?.wynik === 133.2, JSON.stringify(["czas","pogoda","waluty","swieta","wikipedia","kalkulator"].map((n) => output(message, n))));
-  check("Notatka zapisana w sesji użytkownika", NOTES.get(lastSessionId)?.[0]?.tresc === "Oddzwonić w piątek" && lastSessionId === sessionIdFromToken(TOKEN));
+  check("Notatka zapisana w bazie zalogowanej osoby", NOTES.rows[0]?.content === "Oddzwonić w piątek" && lastSessionId === sessionIdFromToken(TOKEN));
   check("Diagnostyka w czacie: tylko konfiguracja kompletna (tak/nie) + godzina", JSON.stringify(Object.keys(output(message, "diagnostyka") ?? {}).sort()) === '["konfiguracjaKompletna","pobrano"]' && output(message, "diagnostyka")?.konfiguracjaKompletna === "nie");
   check("Strumień do przeglądarki NIE zawiera wartości ani nazw zmiennych", !raw.includes("sk-or-TEST") && !raw.includes("tajne-xyz") && !/OPENROUTER_API_KEY|SUPABASE_SECRET_KEY|NEXT_PUBLIC_SUPABASE/.test(raw));
   const sentTools = model.doStreamCalls[0].tools.map((t) => t.name).sort();
@@ -465,7 +488,7 @@ const output = (message, name) => message.parts.find((p) => p.type === `tool-${n
   const r2 = await handler(next)(request({ mode: "chat", messages: [user("u1", "Test wszystkich narzędzi"), message, user("u2", "Pokaż notatki")] }));
   check("Historia z nowymi narzędziami → podpis przyjęty (200)", r2.status === 200);
   const { message: m2 } = await readChat(r2);
-  check("Notatki widoczne w kolejnej turze tej sesji", output(m2, "notatki")?.notatki?.length === 1);
+  check("Notatki widoczne w kolejnej turze", output(m2, "notatki")?.notatki?.length === 1);
   const sentToModel = JSON.stringify(next.doStreamCalls[0].prompt);
   check("Wyniki narzędzi z historii NIE trafiają do modelu (tylko tekst)", !sentToModel.includes("425.12") && sentToModel.includes("Gotowe – oto wyniki."));
 }
@@ -879,7 +902,7 @@ check("Instrukcja: co zrobić, gdy narzędzie pominięto z powodu limitu", /pomi
   check("route.ts: diagnostyka tylko gdy NODE_ENV === \"development\"", /const DEV_DIAGNOSTICS = process\.env\.NODE_ENV === "development";/.test(route) && /if \(DEV_DIAGNOSTICS\) \{\s*\/\/[^\n]*\n\s*tools\.diagnostyka = createDiagnosticsTool\(\{ env: process\.env \}\);/.test(route) && (route.match(/createDiagnosticsTool\(/g) ?? []).length === 1);
   check("route.ts: instrukcja testowa tylko w trybie dev", /chat: DEV_DIAGNOSTICS \? AMBER_CHAT_INSTRUCTIONS_DEV : AMBER_CHAT_INSTRUCTIONS/.test(route));
 }
-check("Notatki opisane jako tymczasowe", /Notatki są tymczasowe/.test(AMBER_CHAT_INSTRUCTIONS) && /Nigdy nie przedstawiaj ich jako trwałej pamięci/.test(AMBER_CHAT_INSTRUCTIONS));
+check("Notatki opisane jako zapisane na koncie klienta (nie tymczasowe)", /Notatki są zapisane na koncie klienta/.test(AMBER_CHAT_INSTRUCTIONS) && !/Notatki są tymczasowe/.test(AMBER_CHAT_INSTRUCTIONS));
 check("DATA I GODZINA: narzędzie czas (domyślnie Londyn)", /Masz narzędzie czas .*Europe\/London/.test(AMBER_CHAT_INSTRUCTIONS) && !AMBER_CHAT_INSTRUCTIONS.includes("aktualnyCzas"));
 // Lekcja 6: ceny są w dokumentach bazy wiedzy (czat) i nadal w instrukcji trybu analizy (bez narzędzi).
 check("Ceny w bazie wiedzy bez zmian (£666 + VAT)", AMBER_ANALYZE_INSTRUCTIONS.includes("£666") && !AMBER_CHAT_INSTRUCTIONS.includes("£666"));

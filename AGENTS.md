@@ -3,7 +3,8 @@
 ## Zasady ogólne
 - Przed zmianą kodu: sprawdź aktualny kod i wersje bibliotek (node_modules/ai/docs/, node_modules/next/dist/docs/, pliki typów). Nie pisz z pamięci.
 - Każdy endpoint dla człowieka NAJPIERW sprawdza zalogowaną osobę i bez niej zwraca 401 – zanim wywoła model.
-- Dane osób (rozmowy, wiadomości, profile, baza wiedzy, mission_runs) czytamy i zapisujemy klientem zalogowanej osoby – pilnuje ich RLS („tylko własne”). Nie wyłączaj RLS.
+- Dane osób (rozmowy, wiadomości, profile, baza wiedzy, mission_runs, notes) czytamy i zapisujemy klientem zalogowanej osoby – pilnuje ich RLS („tylko własne”). Nie wyłączaj RLS.
+- Danych osób nie trzymamy w pamięci serwera (zmienne, Map, cache) – tylko w bazie, połączeniem zalogowanej osoby. Pamięć serwera znika po restarcie i jest wspólna dla wszystkich kont. O właścicielu danych decyduje sesja sprawdzona na serwerze (user_id wpisuje baza – auth.uid()), nigdy model. (Lekcja 10: notatki przeniesione z pamięci serwera do tabeli notes.)
 - Nie czytaj, nie wypisuj i nie zapisuj w kodzie wartości z .env.local. Sekretów nie umieszczaj w adresie URL.
 - Agent niczego nie wysyła na zewnątrz – wyniki zapisuje w bazie i pokazuje na stronie.
 - proxy.ts nie przenosi endpointów /api/ na stronę logowania – endpoint sam zwraca 401.
