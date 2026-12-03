@@ -24,6 +24,7 @@ import {
   rateLimitUserFrom,
   type RateLimitDecision,
   type RateLimitEndpoint,
+  type UsageRecorder,
 } from "./amber-rate-limit";
 import { createSupabaseServerClient } from "./supabase-auth/server";
 
@@ -133,7 +134,8 @@ export function rateLimitFor(endpoint: RateLimitEndpoint) {
 }
 
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.
-export function createUserStores(userClient: SupabaseClient | null): {
+// options.usage – Lekcja 10, Warsztat 3: tokeny embeddingów (dodawanie dokumentów) do rejestru api_usage.
+export function createUserStores(userClient: SupabaseClient | null, options: { usage?: UsageRecorder } = {}): {
   conversations: ConversationStore | null;
   profile: ProfileStore | null;
   knowledge: KnowledgeStore | null;
@@ -141,7 +143,7 @@ export function createUserStores(userClient: SupabaseClient | null): {
   notes: NotesDb | null;
 } {
   if (!userClient) return { conversations: null, profile: null, knowledge: null, searchKnowledgeTool: null, notes: null };
-  const embed = getEmbedder();
+  const embed = getEmbedder(options.usage ? (u) => options.usage!.add(u) : undefined);
   return {
     conversations: createConversationStore(createSupabaseConversationDb(userClient)),
     profile: createProfileStore(createSupabaseProfileDb(userClient)),
@@ -166,7 +168,7 @@ export async function getUserProfileStore(): Promise<ProfileStore | null> {
 }
 
 // Lekcja 6 → 7: baza wiedzy zalogowanej osoby (dokumenty, fragmenty, embeddingi; RLS). null = brak konfiguracji.
-export async function getUserKnowledgeStore(): Promise<KnowledgeStore | null> {
-  return createUserStores(await createSupabaseServerClient()).knowledge;
+export async function getUserKnowledgeStore(options: { usage?: UsageRecorder } = {}): Promise<KnowledgeStore | null> {
+  return createUserStores(await createSupabaseServerClient(), options).knowledge;
 }
 

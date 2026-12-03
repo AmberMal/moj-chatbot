@@ -145,10 +145,10 @@ console.log("\n=== 6. Połączenie w aplikacji (pliki) ===");
 {
   const routes = {
     "app/api/agent/route.ts": /rateLimit: \(session, endpoint\) => rateLimitFor\(endpoint\)\(session\)/,
-    "app/api/missions/route.ts": /rateLimit: rateLimitFor\("misje"\)/,
-    "app/api/triage/route.ts": /rateLimit: rateLimitFor\("triage"\)/,
-    "app/api/upload/route.ts": /rateLimit: rateLimitFor\("baza-wiedzy"\)/,
-    "app/api/dashboard/route.ts": /rateLimit: \(\) => rateLimitFor\("dashboard"\)\(user\)/,
+    "app/api/missions/route.ts": /rateLimitFor\("misje"\)\(session\)/,
+    "app/api/triage/route.ts": /rateLimitFor\("triage"\)\(session\)/,
+    "app/api/upload/route.ts": /rateLimitFor\("baza-wiedzy"\)\(session\)/,
+    "app/api/dashboard/route.ts": /rateLimitFor\("dashboard"\)\(user\)/,
   };
   for (const [file, re] of Object.entries(routes)) check(`${file}: wspólny limit podłączony`, re.test(read(file)));
   const agentRoute = read("app/api/agent/route.ts");

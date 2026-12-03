@@ -43,7 +43,7 @@ export function checkImagePrompt(body: unknown): ImagePromptCheck {
 }
 
 export type AmberImageResult =
-  | { ok: true; dataUrl: string; mediaType: string; modelId: string }
+  | { ok: true; dataUrl: string; mediaType: string; modelId: string; usage: { inputTokens: number; outputTokens: number } }
   | { ok: false; status: number; message: string; details: string };
 
 export async function generateAmberImage({
@@ -72,7 +72,9 @@ export async function generateAmberImage({
     const mediaType = ALLOWED_OUTPUT_TYPES.includes(image.mediaType) ? image.mediaType : "image/png";
     // Model z odpowiedzi API; gdy API go nie poda – z metadanych odpowiedzi AI SDK.
     const modelId = (apiModelId?.() || result.responses[0]?.modelId || "").slice(0, 120);
-    return { ok: true, dataUrl: `data:${mediaType};base64,${image.base64}`, mediaType, modelId };
+    // Lekcja 10, Warsztat 3: tokeny z AI SDK (generateImage → usage), bez szacowania.
+    const usage = { inputTokens: result.usage?.inputTokens ?? 0, outputTokens: result.usage?.outputTokens ?? 0 };
+    return { ok: true, dataUrl: `data:${mediaType};base64,${image.base64}`, mediaType, modelId, usage };
   } catch (error) {
     // Model odpowiedział, ale bez obrazu (np. tylko tekstem) – to nie awaria, tylko opis do zmiany.
     if (NoImageGeneratedError.isInstance(error) || NoContentGeneratedError.isInstance(error)) {
@@ -124,12 +126,15 @@ export function createImageTool({
   apiModelId,
   maxRetries = 1,
   beforeGenerate,
+  afterGenerate,
 }: {
   model: ImageModel;
   apiModelId?: () => string | undefined;
   maxRetries?: number;
   // Lekcja 10: limit zapytań – obraz z narzędzia agenta liczy się osobno. Zwraca komunikat odmowy albo null.
   beforeGenerate?: () => Promise<string | null>;
+  // Lekcja 10, Warsztat 3: model i tokeny wygenerowanego obrazu do rejestru api_usage.
+  afterGenerate?: (usage: { model: string; inputTokens: number; outputTokens: number }) => Promise<void>;
 }) {
   return tool({
     description:
@@ -171,6 +176,7 @@ export function createImageTool({
         console.error(`[Amber] Narzędzie generujObraz: ${result.details}`);
         return { ok: false, error: result.message };
       }
+      await afterGenerate?.({ model: result.modelId, ...result.usage });
       return { ok: true, image: result.dataUrl, model: result.modelId };
     },
     toModelOutput: ({ output }) => ({ type: "text", value: imageToolModelText(output) }),

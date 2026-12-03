@@ -37,11 +37,15 @@ export function getEmbeddingModel() {
 
 // Lekcja 6, Warsztat 2 (krok B): embeddingi wielu tekstów JEDNYM wywołaniem (embedMany).
 // null = brak modelu embeddingów w .env.local. Wyniki w tej samej kolejności co teksty.
-export function getEmbedder(): ((values: string[]) => Promise<number[][]>) | null {
+// Lekcja 10, Warsztat 3: onUsage – tokeny podane przez AI SDK (embedMany → usage.tokens) do rejestru api_usage.
+export function getEmbedder(
+  onUsage?: (usage: { model: string | null; inputTokens: number; outputTokens: number }) => Promise<void> | void,
+): ((values: string[]) => Promise<number[][]>) | null {
   const model = getEmbeddingModel();
   if (!model) return null;
   return async (values) => {
-    const { embeddings } = await embedMany({ model, values });
+    const { embeddings, usage } = await embedMany({ model, values });
+    if (onUsage) await onUsage({ model: process.env.OPENROUTER_EMBEDDING_MODEL ?? null, inputTokens: usage?.tokens ?? 0, outputTokens: 0 });
     return embeddings;
   };
 }

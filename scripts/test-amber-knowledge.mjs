@@ -382,7 +382,7 @@ check("lib: tylko typ z supabase-js", knowledge.includes('import type { Supabase
 const model = readFileSync("lib/model.ts", "utf8");
 check("model: embedMany i OPENROUTER_EMBEDDING_MODEL", model.includes("embedMany") && model.includes("OPENROUTER_EMBEDDING_MODEL"));
 const supa = readFileSync("lib/supabase.ts", "utf8");
-check("supabase: store z embedderem", supa.includes("getEmbedder()"));
+check("supabase: store z embedderem", supa.includes("getEmbedder("));
 const chat = readFileSync("app/chat.tsx", "utf8");
 check("czat: link Baza wiedzy", chat.includes('href="/upload"') && chat.includes("Baza wiedzy"));
 

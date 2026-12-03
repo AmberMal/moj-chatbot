@@ -6,6 +6,8 @@ import { geocodeCity, getCurrency, getHolidays, getWeather, getWikipedia } from 
 import { timeIn } from "../../../lib/amber-tools-local";
 import { createDashboardHandler } from "../../../lib/amber-dashboard";
 import { rateLimitFor } from "../../../lib/supabase";
+import { withUsageRecording } from "../../../lib/amber-usage";
+import type { UsageRecorder } from "../../../lib/amber-rate-limit";
 
 // Lekcja 4, Warsztat 3 (Minimum/Standard/Fast): dane Dashboardu podróży. Logika: lib/amber-dashboard.ts.
 // Ten plik działa tylko na serwerze – klucz API nie trafia do przeglądarki.
@@ -18,7 +20,8 @@ export async function POST(req: Request) {
       ? async (instructions: string, content: string) => {
           const openrouter = createOpenRouter({ apiKey });
           const result = await generateText({
-            model: openrouter(modelId),
+            // Lekcja 10, Warsztat 3: tokeny podsumowania / rekomendacji w wierszu api_usage.
+            model: withUsageRecording(openrouter(modelId), usage),
             instructions,
             messages: [{ role: "user", content }],
             abortSignal: req.signal,
@@ -29,6 +32,7 @@ export async function POST(req: Request) {
 
   // Zalogowana osoba (ustawiana w hasSession) – potrzebna do limitu zapytań.
   let user: Awaited<ReturnType<typeof getCurrentUser>> = null;
+  let usage: UsageRecorder | undefined;
   const handle = createDashboardHandler({
     // 1. Zalogowana osoba – sprawdzana jako pierwsza (zweryfikowana sesja Supabase; bez niej 401).
     hasSession: async () => {
@@ -36,7 +40,11 @@ export async function POST(req: Request) {
       return user !== null;
     },
     // Lekcja 10: wspólny limit zapytań (zaraz po sesji). Odmowa → komunikat w miejscu podsumowania, bez modelu.
-    rateLimit: () => rateLimitFor("dashboard")(user),
+    rateLimit: async () => {
+      const limit = await rateLimitFor("dashboard")(user);
+      if (limit.ok) usage = limit.usage;
+      return limit;
+    },
     // Te same funkcje, z których korzystają narzędzia agenta.
     sources: {
       geocodeCity: (miasto) => geocodeCity(miasto),

@@ -31,6 +31,8 @@ import { createAgentHandler } from "../../../lib/amber-agent";
 import { createUserStores, rateLimitFor } from "../../../lib/supabase";
 import { findAlarmSecret, findManipulation } from "../../../lib/amber-blocked-phrases";
 import { createOutputFilter } from "../../../lib/amber-output-filter";
+import { withUsageRecording } from "../../../lib/amber-usage";
+import type { UsageRecorder } from "../../../lib/amber-rate-limit";
 import { createSupabaseServerClient } from "../../../lib/supabase-auth/server";
 import { createProfileTool, profileInstructions } from "../../../lib/amber-profile";
 
@@ -58,12 +60,14 @@ export async function POST(req: Request) {
     // 1. Zalogowana osoba – sprawdzana jako pierwsza (zweryfikowana sesja Supabase; bez niej 401).
     getSession: () => getApiSession(),
     // 2. Model i narzędzia – dopiero po sprawdzeniu sesji.
-    createModels: ({ session }) => {
+    createModels: ({ session, usage }) => {
       const apiKey = process.env.OPENROUTER_API_KEY;
       const modelId = process.env.OPENROUTER_MODEL;
       if (!apiKey || !modelId) return null;
       const openrouter = createOpenRouter({ apiKey });
 
+      // Lekcja 10: wiersz api_usage obrazu (osobne zapytanie w limicie).
+      let imageUsage: UsageRecorder | undefined;
       // Generowanie obrazu: osobny klient, który odczytuje pole "model" z odpowiedzi API (jeśli API je poda).
       let apiImageModel: string | undefined;
       const imageProvider = createOpenRouter({
@@ -91,7 +95,13 @@ export async function POST(req: Request) {
           // Lekcja 10: obraz z narzędzia agenta liczy się w limicie jako osobne zapytanie („obraz”).
           beforeGenerate: async () => {
             const limit = await rateLimitFor("obraz")(session);
-            return limit.ok ? null : limit.message;
+            if (!limit.ok) return limit.message;
+            imageUsage = limit.usage;
+            return null;
+          },
+          // Lekcja 10, Warsztat 3: model i tokeny obrazu w jego wierszu api_usage („obraz”).
+          afterGenerate: async (u) => {
+            await imageUsage?.add(u);
           },
         }),
         // Lekcja 4: osiem narzędzi pomocniczych ("czas" zastępuje dawne "aktualnyCzas").
@@ -116,7 +126,8 @@ export async function POST(req: Request) {
         // Tylko przy npm run dev. Zwraca „konfiguracja kompletna: tak/nie” – bez nazw zmiennych i wartości.
         tools.diagnostyka = createDiagnosticsTool({ env: process.env });
       }
-      return { model: openrouter(modelId), tools };
+      // Lekcja 10, Warsztat 3: model opakowany rejestrem tokenów – każdy krok rozmowy (i tytuł rozmowy) w api_usage.
+      return { model: withUsageRecording(openrouter(modelId), usage), tools };
     },
     instructions: { chat: DEV_DIAGNOSTICS ? AMBER_CHAT_INSTRUCTIONS_DEV : AMBER_CHAT_INSTRUCTIONS, analyze: AMBER_ANALYZE_INSTRUCTIONS },
     // Identyfikator w podpisach historii i w notatkach = identyfikator zalogowanej osoby.

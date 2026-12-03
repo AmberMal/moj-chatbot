@@ -27,7 +27,7 @@ import type {
 } from "./amber-history";
 import type { AmberResult } from "./amber-output";
 import type { ConversationStore } from "./amber-conversations";
-import type { RateLimitDecision } from "./amber-rate-limit";
+import type { RateLimitDecision, UsageRecorder } from "./amber-rate-limit";
 
 export const AGENT_MODES = ["chat", "analyze"] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
@@ -278,7 +278,8 @@ export type AgentDeps = {
   getSession: (req: Request) => AgentSession | null | Promise<AgentSession | null>;
   // 2. Modele i narzędzia – tworzone dopiero po sprawdzeniu sesji. null = brak konfiguracji → 500.
   //    sessionId – identyfikator sesji; session – sprawdzona sesja (Lekcja 10: limit dla narzędzia obrazu).
-  createModels: (ctx: { sessionId: string; session: AgentSession }) => { model: LanguageModel; tools: ToolSet } | null;
+  //    usage – Lekcja 10, Warsztat 3: rejestr tokenów tego zapytania (wiersz api_usage) – route opakowuje nim model.
+  createModels: (ctx: { sessionId: string; session: AgentSession; usage?: UsageRecorder }) => { model: LanguageModel; tools: ToolSet } | null;
   instructions: { chat: string; analyze: string };
   history: {
     deriveHistoryKey: (secret: string) => Buffer;
@@ -565,9 +566,11 @@ export function createAgentHandler(deps: AgentDeps) {
 
     // Lekcja 10: limit zapytań (czat albo analiza) – przed walidacją wiadomości i historii, przed modelem.
     // Odmowa: zwykły tekst – okno czatu i pole analizy pokazują go jako komunikat.
+    let usage: UsageRecorder | undefined;
     if (deps.rateLimit) {
       const limit = await deps.rateLimit(session, mode === "analyze" ? "analiza" : "czat");
       if (!limit.ok) return text(limit.message, limit.status);
+      usage = limit.usage;
     }
 
     // mode=analyze: tylko tekst z pola wejściowego – sprawdzany przed wywołaniem modelu.
@@ -636,7 +639,7 @@ export function createAgentHandler(deps: AgentDeps) {
     }
 
     // 3. Konfiguracja modelu (klucz i model tylko po stronie serwera).
-    const models = deps.createModels({ sessionId: sessionId || deps.history.sessionIdFromToken(session.token), session });
+    const models = deps.createModels({ sessionId: sessionId || deps.history.sessionIdFromToken(session.token), session, usage });
     if (!models) return text(AGENT_MESSAGES.config, 500);
 
     if (mode === "analyze") {
