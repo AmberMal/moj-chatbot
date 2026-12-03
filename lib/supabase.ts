@@ -26,7 +26,9 @@ import {
   type RateLimitDecision,
   type RateLimitEndpoint,
   type UsageRecorder,
+  warsawDay,
 } from "./amber-rate-limit";
+import { SECURITY_LOG_LIMIT, type EventRow, type UsageRow } from "./amber-security-dashboard";
 import { createSupabaseServerClient } from "./supabase-auth/server";
 
 let cached: SupabaseClient | null = null;
@@ -147,6 +149,29 @@ export async function logSecurityEvent(session: unknown, kind: SecurityEventKind
   await recordSecurityEvent(client ? createSupabaseSecurityEventsDb(client) : null, rateLimitUserFrom(session), kind, reason);
 }
 
+// Lekcja 10, Warsztat 3: dane panelu /admin/security (security_events i api_usage – RLS bez polityk, klucz secret).
+// Wywoływać WYŁĄCZNIE po sprawdzeniu, że zalogowana osoba jest administratorem (ADMIN_EMAILS) – app/admin/security/page.tsx.
+export async function loadSecurityDashboard(now: Date = new Date()): Promise<{
+  events: EventRow[];
+  todayEvents: EventRow[];
+  todayUsage: UsageRow[];
+}> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  const since = warsawDay(now).start.toISOString();
+  const [events, todayEvents, todayUsage] = await Promise.all([
+    supabase.from("security_events").select("id, created_at, user_email, kind, reason").order("created_at", { ascending: false }).limit(SECURITY_LOG_LIMIT),
+    supabase.from("security_events").select("id, created_at, user_email, kind, reason").gte("created_at", since).in("kind", ["limit godzinowy", "limit dzienny"]).limit(1000),
+    supabase.from("api_usage").select("user_email, input_tokens, output_tokens").gte("created_at", since).limit(10_000),
+  ]);
+  for (const r of [events, todayEvents, todayUsage]) if (r.error) throw new Error(r.error.message);
+  return {
+    events: (events.data ?? []) as EventRow[],
+    todayEvents: (todayEvents.data ?? []) as EventRow[],
+    todayUsage: (todayUsage.data ?? []) as UsageRow[],
+  };
+}
+
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.
 // options.usage – Lekcja 10, Warsztat 3: tokeny embeddingów (dodawanie dokumentów) do rejestru api_usage.
 export function createUserStores(userClient: SupabaseClient | null, options: { usage?: UsageRecorder } = {}): {
@@ -185,4 +210,5 @@ export async function getUserProfileStore(): Promise<ProfileStore | null> {
 export async function getUserKnowledgeStore(options: { usage?: UsageRecorder } = {}): Promise<KnowledgeStore | null> {
   return createUserStores(await createSupabaseServerClient(), options).knowledge;
 }
+
 

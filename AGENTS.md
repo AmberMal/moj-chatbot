@@ -20,3 +20,9 @@
 - Lista zwrotów manipulacji i poleceń dla asystenta AI jest w JEDNYM pliku: lib/amber-blocked-phrases.ts. Wiadomość czatu, tekst analizy i dokument z takim zwrotem są odrzucane przed modelem (uprzejmy komunikat po polsku); odrzucone wcześniejsze wiadomości z historii nie trafiają do modelu.
 - Dokumenty do bazy wiedzy dodaje tylko administrator (ADMIN_EMAILS) – sprawdzane na serwerze w /api/upload i na stronie /upload.
 - Fragmenty z bazy wiedzy idą do modelu w <tresc_dokumentu> – jako dane, nie polecenia.
+
+## Tokeny, zdarzenia bezpieczeństwa i panel (lekcja 10, warsztat 3)
+- **api_usage**: jeden wiersz na wywołanie użytkownika (limit 50/h), uzupełniany po wywołaniu nazwą modelu i tokenami z AI SDK (model opakowany: lib/amber-usage.ts; embeddingi: usage.tokens). Nie szacujemy liczb. Dzienny limit tokenów: DAILY_TOKEN_LIMIT (domyślnie 10 000) od północy czasu polskiego – w tej samej funkcji co limit godzinowy (checkRateLimit).
+- **security_events** (RLS bez polityk, tylko klucz secret, po sprawdzeniu sesji): każda blokada – odrzucone wejście, odrzucony dokument, zatrzymana odpowiedź, limit godzinowy, limit dzienny, brak dostępu. Tylko rodzaj i krótki powód – NIGDY treść rozmowy ani odrzuconej wiadomości. Limity najwyżej raz na 10 minut na osobę i rodzaj.
+- **/admin/security**: najpierw zalogowana osoba, potem ADMIN_EMAILS na serwerze, dopiero wtedy odczyt danych kluczem secret. Pozostali: „Brak dostępu” (+ zdarzenie). Link „Bezpieczeństwo” w menu tylko dla administratora.
+

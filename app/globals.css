@@ -993,3 +993,12 @@ h1 { margin: 0; font-size: 26px; }
 .briefing-gap { height: 8px; }
 .briefing-link { padding-left: 16px; }
 .briefing-link a { color: var(--link, #1a5fb4); font-size: 13px; }
+
+/* Lekcja 10, Warsztat 3: panel /admin/security – trzy tabele (alerty, top użytkowników, logi) */
+.security-page .security-section { background: var(--card, #fff); border-radius: 12px; padding: 16px; margin-top: 16px; }
+.security-page .security-section h2 { font-size: 16px; margin: 0 0 10px; }
+.security-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.security-table th, .security-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); vertical-align: top; }
+.security-table th { font-weight: 600; color: var(--muted, #666); }
+.security-table tbody tr:nth-child(even) { background: var(--sub-card, #f7f4ee); }
+
