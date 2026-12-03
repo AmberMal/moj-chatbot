@@ -1001,4 +1001,6 @@ h1 { margin: 0; font-size: 26px; }
 .security-table th, .security-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); vertical-align: top; }
 .security-table th { font-weight: 600; color: var(--muted, #666); }
 .security-table tbody tr:nth-child(even) { background: var(--sub-card, #f7f4ee); }
+.security-page .security-day { margin: 8px 0 0; font-size: 14px; }
+.security-page .security-sub { font-size: 14px; margin: 12px 0 6px; color: var(--muted, #666); }
 

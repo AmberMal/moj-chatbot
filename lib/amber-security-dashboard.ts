@@ -51,3 +51,25 @@ export function buildTopUsers(todayUsage: UsageRow[], limit = TOP_USERS_LIMIT): 
   }
   return [...byEmail.values()].sort((x, y) => y.tokens - x.tokens || y.calls - x.calls).slice(0, limit);
 }
+
+// Lekcja 10, Warsztat 3 (Standard): alert „80% dziennego limitu” – konta, które dziś zużyły co najmniej 80% limitu.
+export const NEAR_LIMIT_SHARE = 0.8;
+export type NearLimit = { email: string; tokens: number; percent: number };
+export function buildNearLimit(top: TopUser[], dailyLimit: number, share = NEAR_LIMIT_SHARE): NearLimit[] {
+  if (!(dailyLimit > 0)) return [];
+  return top
+    .filter((u) => u.tokens >= dailyLimit * share)
+    .map((u) => ({ email: u.email, tokens: u.tokens, percent: Math.floor((u.tokens / dailyLimit) * 100) }))
+    .sort((a, b) => b.tokens - a.tokens);
+}
+
+// Od kiedy liczony jest bieżący dzień i ile zostało do odnowienia (dla nagłówka panelu).
+export function dayInfo(start: Date, msToMidnight: number): { start: string; startLondon: string; left: string } {
+  const minutes = Math.max(1, Math.ceil(msToMidnight / 60_000));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const startLondon = new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/London", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).format(start);
+  return { start: formatWarsaw(start.toISOString()).slice(0, -3), startLondon, left: `${h > 0 ? `${h} godz. ` : ""}${m} min` };
+}

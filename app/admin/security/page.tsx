@@ -3,9 +3,12 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, isAdminEmail } from "../../../lib/auth";
 import { loginUrl } from "../../../lib/amber-auth-redirect";
 import { loadSecurityDashboard, logSecurityEvent } from "../../../lib/supabase";
+import { readDailyTokenLimit, warsawDay } from "../../../lib/amber-rate-limit";
 import {
   SECURITY_LOG_LIMIT,
   buildAlerts,
+  buildNearLimit,
+  dayInfo,
   buildTopUsers,
   formatWarsaw,
   type EventRow,
@@ -54,13 +57,23 @@ export default async function SecurityPage() {
     problem = "Nie udało się wczytać danych panelu. Odśwież stronę za chwilę.";
   }
   const alerts = buildAlerts(todayEvents);
+  // Standard: alert 80% liczony ze WSZYSTKICH dzisiejszych wierszy (nie tylko z pierwszej dziesiątki).
+  const dailyLimit = readDailyTokenLimit();
+  const nearLimit = buildNearLimit(buildTopUsers(todayUsage, Number.MAX_SAFE_INTEGER), dailyLimit);
   const top = buildTopUsers(todayUsage);
+  const day = warsawDay(new Date());
+  const info = dayInfo(day.start, day.msToMidnight);
 
   return (
     <main className="chat history-page security-page">
       {back}
       <h1>Bezpieczeństwo</h1>
-      <p className="briefings-note">Dziś = od północy czasu polskiego. Godziny w czasie polskim. Bez treści rozmów.</p>
+      <p className="briefings-note">Godziny w czasie polskim. Bez treści rozmów.</p>
+      {/* Standard: od kiedy liczony jest bieżący dzień i kiedy limit dzienny się odnowi */}
+      <p className="security-day">
+        Bieżący dzień liczony od <strong>{info.start}</strong> czasu polskiego ({info.startLondon} w Londynie). Dzienny limit
+        ({dailyLimit.toLocaleString("pl-PL")} tokenów na osobę) odnowi się za <strong>{info.left}</strong> – o północy czasu polskiego.
+      </p>
       {problem && (
         <p className="error" role="alert">
           {problem}
@@ -69,6 +82,27 @@ export default async function SecurityPage() {
 
       <section className="security-section">
         <h2>Alerty – kto dziś przekroczył limit</h2>
+        {/* Standard: konta, które zużyły co najmniej 80% dziennego limitu */}
+        <h3 className="security-sub">80% dziennego limitu</h3>
+        {nearLimit.length === 0 ? (
+          <p className="hint">Nikt nie zużył dziś 80% dziennego limitu.</p>
+        ) : (
+          <table className="security-table">
+            <thead>
+              <tr><th>Konto</th><th>Tokeny dziś</th><th>Limitu</th></tr>
+            </thead>
+            <tbody>
+              {nearLimit.map((n) => (
+                <tr key={n.email}>
+                  <td>{n.email}</td>
+                  <td>{n.tokens.toLocaleString("pl-PL")}</td>
+                  <td>{n.percent}%{n.percent >= 100 ? " – limit wyczerpany" : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <h3 className="security-sub">Przekroczone limity</h3>
         {alerts.length === 0 ? (
           <p className="hint">Dziś nikt nie przekroczył limitu.</p>
         ) : (
