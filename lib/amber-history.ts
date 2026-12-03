@@ -19,6 +19,13 @@ import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 
 export const MAX_USER_MESSAGE_CHARS = 4000;
 export const MAX_HISTORY_MESSAGES = 100;
+// Lekcja 10, W3 (Dla szybkich – poprawka z audytu nr 2): wiadomości klienta PO ostatniej odpowiedzi Amber nie są podpisane,
+// więc ograniczamy je osobno – inaczej jedno zapytanie mogło nieść 100 wiadomości po 4000 znaków i 100 zdjęć
+// (bardzo drogie wywołanie modelu, którego limit dzienny nie zatrzyma, bo sprawdza tokeny PRZED wywołaniem).
+// Normalnie to 1 wiadomość; zapas na wcześniej odrzucone wiadomości, które wracają z historią, i na Stop.
+export const MAX_UNANSWERED_USER_MESSAGES = 5;
+export const MAX_UNANSWERED_USER_CHARS = 8000;
+export const MAX_UNANSWERED_IMAGES = 1;
 
 // Te same dozwolone wartości co w lib/amber-output.ts (test sprawdza zgodność).
 export const HISTORY_CATEGORIES = ["sales", "support", "billing", "unknown"] as const;
@@ -113,6 +120,8 @@ export const HISTORY_MESSAGES = {
   tooMany: `Rozmowa jest zbyt długa (maksymalnie ${MAX_HISTORY_MESSAGES} wiadomości). Odśwież stronę (Cmd+R), aby rozpocząć nową rozmowę.`,
   tampered:
     "Historia rozmowy została zmieniona lub wygasła. Odśwież stronę (Cmd+R), aby rozpocząć nową rozmowę.",
+  tooManyUnanswered:
+    "Za dużo wiadomości bez odpowiedzi (albo zbyt długie lub z kilkoma zdjęciami naraz). Kliknij „Nowa rozmowa” i zadaj jedno pytanie.",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -443,6 +452,17 @@ export function checkChatHistory(
 
   // Zdjęcia tylko w najnowszych wiadomościach klienta (po ostatniej odpowiedzi Amber).
   const lastAssistant = turns.map((turn) => turn.role).lastIndexOf("assistant");
+  // Lekcja 10: limit wiadomości klienta bez odpowiedzi (liczba, łączna długość, zdjęcia) – przed modelem.
+  const unanswered = turns.slice(lastAssistant + 1);
+  if (unanswered.length > MAX_UNANSWERED_USER_MESSAGES) {
+    return fail("too-many-unanswered", HISTORY_MESSAGES.tooManyUnanswered);
+  }
+  if (unanswered.reduce((sum, turn) => sum + turn.text.length, 0) > MAX_UNANSWERED_USER_CHARS) {
+    return fail("unanswered-too-long", HISTORY_MESSAGES.tooManyUnanswered);
+  }
+  if (unanswered.filter((turn) => turn.image).length > MAX_UNANSWERED_IMAGES) {
+    return fail("too-many-images", HISTORY_MESSAGES.tooManyUnanswered);
+  }
   if (turns.some((turn, index) => turn.image && index < lastAssistant)) {
     return fail("old-message-with-image", HISTORY_MESSAGES.format);
   }
