@@ -5,6 +5,7 @@ import { AMBER_COMPARE_INSTRUCTIONS, AMBER_DASHBOARD_INSTRUCTIONS } from "../../
 import { geocodeCity, getCurrency, getHolidays, getWeather, getWikipedia } from "../../../lib/amber-tools-api";
 import { timeIn } from "../../../lib/amber-tools-local";
 import { createDashboardHandler } from "../../../lib/amber-dashboard";
+import { rateLimitFor } from "../../../lib/supabase";
 
 // Lekcja 4, Warsztat 3 (Minimum/Standard/Fast): dane Dashboardu podróży. Logika: lib/amber-dashboard.ts.
 // Ten plik działa tylko na serwerze – klucz API nie trafia do przeglądarki.
@@ -26,9 +27,16 @@ export async function POST(req: Request) {
         }
       : null;
 
+  // Zalogowana osoba (ustawiana w hasSession) – potrzebna do limitu zapytań.
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null;
   const handle = createDashboardHandler({
     // 1. Zalogowana osoba – sprawdzana jako pierwsza (zweryfikowana sesja Supabase; bez niej 401).
-    hasSession: async () => (await getCurrentUser()) !== null,
+    hasSession: async () => {
+      user = await getCurrentUser();
+      return user !== null;
+    },
+    // Lekcja 10: wspólny limit zapytań (zaraz po sesji). Odmowa → komunikat w miejscu podsumowania, bez modelu.
+    rateLimit: () => rateLimitFor("dashboard")(user),
     // Te same funkcje, z których korzystają narzędzia agenta.
     sources: {
       geocodeCity: (miasto) => geocodeCity(miasto),

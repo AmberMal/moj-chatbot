@@ -12,3 +12,6 @@
 ## Świadome wyjątki (lekcja 9)
 1. **Tabela briefings korzysta z klucza secret** (lib/supabase.ts → getSupabase / insertBriefing). Briefing tworzy automat bez zalogowanej osoby; tabela ma RLS bez polityk, więc czyta ją i zapisuje wyłącznie serwer. Rozmów, wiadomości i profili nadal nie czytamy tym połączeniem.
 2. **Endpointy dla automatu (cron, webhook) sprawdzają sekret zamiast zalogowanej osoby**: nagłówek `Authorization: Bearer <sekret>` (CRON_SECRET, WEBHOOK_SECRET). Brak albo zły sekret → 401, zanim cokolwiek się uruchomi.
+
+## Świadome wyjątki (lekcja 10)
+3. **Tabela api_usage (licznik zapytań) korzysta z klucza secret** (lib/supabase.ts → rateLimitFor, logika: lib/amber-rate-limit.ts). Tabela ma RLS bez polityk, więc nikt nie może sam skasować ani zmienić swojego licznika. Serwer czyta ją i zapisuje tylko PO sprawdzeniu zalogowanej osoby i tylko dla jej user_id. Limit: RATE_LIMIT_PER_HOUR (domyślnie 50) na godzinę, wspólny dla czatu, analizy, obrazu, misji, triage, dodawania dokumentów i Dashboardu; sprawdzany zaraz po sesji, przed walidacją. Licznika nie da się odczytać → odmowa (nie przepuszczamy bez limitu). Cron i webhook – bez tego limitu (chroni je sekret).

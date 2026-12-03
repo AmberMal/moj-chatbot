@@ -5,6 +5,7 @@ import { createSupabaseMatchChunks, searchKnowledge } from "../../../lib/amber-k
 import { getChatModel, getEmbedder, webSearchTool } from "../../../lib/model";
 import { createSupabaseServerClient } from "../../../lib/supabase-auth/server";
 import { createSupabaseMissionRunsDb } from "../../../lib/amber-mission-runs";
+import { rateLimitFor } from "../../../lib/supabase";
 
 // Lekcja 8, Warsztat 2: uruchomienie misji. Najpierw zalogowana osoba (bez niej 401, zanim wywoła model).
 // Nic nie wysyła. Wyniki misji z „zapisuj” (Notatka z wizyty) zapisuje w mission_runs. Misja trwa najwyżej minutę.
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
   const embed = getEmbedder();
   const handle = createMissionHandler({
     getSession: () => getApiSession(),
+    // Lekcja 10: wspólny limit zapytań (zaraz po sesji).
+    rateLimit: rateLimitFor("misje"),
     createModel: () => getChatModel(),
     createSearchTool: () => webSearchTool(),
     // Limit kroków agenta taki sam jak w czacie.

@@ -4,6 +4,7 @@
 // Warsztat 2 (Dla szybkich, wyzwanie): wybór sposobu dzielenia – „akapity” (domyślnie) albo „stałe kawałki”.
 // Tabele documents i chunks (SQL z lekcji 6, W1). Połączenie z bazą tylko na serwerze (lib/supabase.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { RateLimitDecision } from "./amber-rate-limit";
 
 export const UPLOAD_PAGE = "/upload";
 export const UPLOAD_API = "/api/upload";
@@ -379,6 +380,8 @@ export type UploadEvent =
 export function createUploadApi(deps: {
   getSession: (req: Request) => unknown | Promise<unknown>;
   getStore: () => KnowledgeStore | null | Promise<KnowledgeStore | null>;
+  // Lekcja 10: wspólny limit zapytań – tylko dodawanie dokumentów (embeddingi są płatne). Brak = bez limitu (testy).
+  rateLimit?: (session: unknown) => Promise<RateLimitDecision>;
 }) {
   const headers = { "Cache-Control": "no-store" };
   const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
@@ -425,7 +428,11 @@ export function createUploadApi(deps: {
     },
 
     async POST(req: Request): Promise<Response> {
-      if (!(await deps.getSession(req))) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      const session = await deps.getSession(req);
+      if (!session) return json({ komunikat: KNOWLEDGE_MESSAGES.unauthorized }, 401);
+      // Lekcja 10: limit zapytań – zaraz po sesji, przed walidacją i embeddingami.
+      const limit = deps.rateLimit ? await deps.rateLimit(session) : null;
+      if (limit && !limit.ok) return json({ komunikat: limit.message }, limit.status);
       const body = await readBody(req);
       if (body === null) return json({ komunikat: KNOWLEDGE_MESSAGES.badRequest }, 400);
       const check = checkUploadInput(body);

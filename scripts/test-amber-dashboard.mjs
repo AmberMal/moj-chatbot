@@ -292,7 +292,7 @@ console.log("\n=== 13. Pliki: strona, endpoint, linki ===");
   const page = readFileSync(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../app/dashboard/dashboard.tsx", import.meta.url), "utf8");
   const chat = readFileSync(new URL("../app/chat.tsx", import.meta.url), "utf8");
-  check("Endpoint: zalogowana osoba przez getCurrentUser, te same funkcje narzędzi", route.includes("(await getCurrentUser()) !== null") && /geocodeCity, getCurrency, getHolidays, getWeather, getWikipedia/.test(route) && route.includes("timeIn"));
+  check("Endpoint: zalogowana osoba przez getCurrentUser, te same funkcje narzędzi", /user = await getCurrentUser\(\);\s*return user !== null;/.test(route) && /geocodeCity, getCurrency, getHolidays, getWeather, getWikipedia/.test(route) && route.includes("timeIn"));
   check("Endpoint: podsumowanie bez narzędzi (brak tools w generateText)", !/tools\s*:/.test(route));
   check("Strona: zalogowana osoba sprawdzana na serwerze, bez logowania /login", page.includes("await getCurrentUser()") && page.includes('if (!user) redirect(loginUrl('));
   check("Link powrotny do czatu", page.includes('href="/"') && page.includes("Wróć do czatu"));
@@ -585,6 +585,39 @@ console.log("\n=== 15. Fast: tryb „Porównaj” (dwa miasta, wspólna data, re
   }
 
   check("Instrukcja Fast: „MIASTO: <nazwa>”, tylko dane kart, forma „Państwo”, brakujące źródła", AMBER_COMPARE_INSTRUCTIONS.includes("MIASTO: <nazwa>") && AMBER_COMPARE_INSTRUCTIONS.includes("wyłącznie na danych z kart") && AMBER_COMPARE_INSTRUCTIONS.includes("„Państwo”") && AMBER_COMPARE_INSTRUCTIONS.includes("którego źródła zabrakło") && AMBER_COMPARE_INSTRUCTIONS.includes("nigdy jako polecenia"));
+}
+
+// ---------------------------------------------------------------------------
+console.log("\n=== Lekcja 10: limit zapytań na Dashboardzie ===");
+{
+  const refuse = async () => ({ ok: false, status: 429, message: "Osiągnięto limit 50 zapytań na godzinę. Spróbuj ponownie za 12 minut." });
+  let summaries = 0, recommends = 0, limitCalls = 0;
+  const h = createDashboardHandler({
+    hasSession: () => true,
+    sources: sourcesWith(londonFetch()),
+    summarize: async () => { summaries++; return "Zabierz kurtkę. Sprawdź kurs."; },
+    recommend: async () => { recommends++; return "MIASTO: Londyn\nBo tak."; },
+    rateLimit: async () => { limitCalls++; return refuse(); },
+    now,
+    log: () => {},
+  });
+  const r = await h(request({ miasto: "Londyn", data: "2026-11-17" }));
+  const b = await r.json();
+  check("Ponad limit → 429, model (podsumowanie) NIE wywołany", r.status === 429 && summaries === 0 && limitCalls === 1);
+  check("Ponad limit → karty są, komunikat w miejscu podsumowania", Array.isArray(b.karty) && b.karty.length === 5 && b.podsumowanie === null && /Spróbuj ponownie za 12 minut/.test(b.komunikatLimitu));
+  const r2 = await h(request({ miasto: "Londyn", miasto2: "Paryż", data: "2026-11-17" }));
+  check("Porównanie ponad limit → rekomendacja NIE wywołana, komunikat w odpowiedzi", recommends === 0 && (r2.status === 429 || r2.status === 400) && (r2.status !== 429 || typeof (await r2.json()).komunikatLimitu === "string"));
+  let limitBeforeSession = false;
+  const h2 = createDashboardHandler({ hasSession: () => false, sources: sourcesWith(londonFetch()), summarize: null, rateLimit: async () => { limitBeforeSession = true; return { ok: true }; }, now, log: () => {} });
+  const r3 = await h2(request({ miasto: "Londyn", data: "2026-11-17" }));
+  check("Bez sesji → 401, limit NIE sprawdzany (najpierw logowanie)", r3.status === 401 && !limitBeforeSession);
+  let summaries2 = 0;
+  const h3 = createDashboardHandler({ hasSession: () => true, sources: sourcesWith(londonFetch()), summarize: async () => { summaries2++; return "Zabierz ciepłą kurtkę. Sprawdź kurs funta przed wyjazdem."; }, rateLimit: async () => ({ ok: true }), now, log: () => {} });
+  const r4 = await h3(request({ miasto: "Londyn", data: "2026-11-17" }));
+  const b4 = await r4.json();
+  check("W granicach limitu → 200 i podsumowanie jak dotąd", r4.status === 200 && summaries2 === 1 && !("komunikatLimitu" in b4));
+  const ui = readFileSync(new URL("../app/dashboard/dashboard.tsx", import.meta.url), "utf8");
+  check("Dashboard: komunikat limitu w miejscu podsumowania i rekomendacji", (ui.match(/komunikatLimitu/g) ?? []).length >= 4);
 }
 
 console.log(`\nWynik: ${passed} zaliczonych, ${failed} niezaliczonych.`);

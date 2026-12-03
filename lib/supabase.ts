@@ -18,6 +18,13 @@ import { createKnowledgeStore, createSupabaseKnowledgeDb, type KnowledgeStore } 
 import { getEmbedder } from "./model";
 import { createSearchKnowledgeTool, createSupabaseMatchChunks } from "./amber-knowledge-search";
 import { createSupabaseNotesDb, type NotesDb } from "./amber-notes";
+import {
+  checkRateLimit,
+  createSupabaseUsageDb,
+  rateLimitUserFrom,
+  type RateLimitDecision,
+  type RateLimitEndpoint,
+} from "./amber-rate-limit";
 import { createSupabaseServerClient } from "./supabase-auth/server";
 
 let cached: SupabaseClient | null = null;
@@ -115,6 +122,16 @@ export async function insertWebhookReaction(row: {
   return { duplicate: false, id: Number(data.id), created_at: String(data.created_at) };
 }
 
+// Lekcja 10, Warsztat 2: limit zapytań – licznik w tabeli api_usage. Świadomy wyjątek (AGENTS.md): tabela ma RLS
+// bez polityk, więc czyta ją i zapisuje tylko serwer kluczem secret – i to dopiero PO sprawdzeniu zalogowanej osoby
+// (funkcja dostaje jej sesję). Użytkownik nie może skasować ani zmienić własnego licznika.
+export function rateLimitFor(endpoint: RateLimitEndpoint) {
+  return (session: unknown): Promise<RateLimitDecision> => {
+    const client = getSupabase();
+    return checkRateLimit(rateLimitUserFrom(session), endpoint, { db: client ? createSupabaseUsageDb(client) : null });
+  };
+}
+
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.
 export function createUserStores(userClient: SupabaseClient | null): {
   conversations: ConversationStore | null;
@@ -152,3 +169,4 @@ export async function getUserProfileStore(): Promise<ProfileStore | null> {
 export async function getUserKnowledgeStore(): Promise<KnowledgeStore | null> {
   return createUserStores(await createSupabaseServerClient()).knowledge;
 }
+

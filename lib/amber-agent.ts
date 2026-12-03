@@ -27,6 +27,7 @@ import type {
 } from "./amber-history";
 import type { AmberResult } from "./amber-output";
 import type { ConversationStore } from "./amber-conversations";
+import type { RateLimitDecision } from "./amber-rate-limit";
 
 export const AGENT_MODES = ["chat", "analyze"] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
@@ -267,8 +268,8 @@ export type AgentDeps = {
   // 1. Sesja (wywoływana jako pierwsza). null = brak ważnej sesji → 401.
   getSession: (req: Request) => AgentSession | null | Promise<AgentSession | null>;
   // 2. Modele i narzędzia – tworzone dopiero po sprawdzeniu sesji. null = brak konfiguracji → 500.
-  //    sessionId – identyfikator sesji (np. dla notatek oddzielnych w każdej sesji).
-  createModels: (ctx: { sessionId: string }) => { model: LanguageModel; tools: ToolSet } | null;
+  //    sessionId – identyfikator sesji; session – sprawdzona sesja (Lekcja 10: limit dla narzędzia obrazu).
+  createModels: (ctx: { sessionId: string; session: AgentSession }) => { model: LanguageModel; tools: ToolSet } | null;
   instructions: { chat: string; analyze: string };
   history: {
     deriveHistoryKey: (secret: string) => Buffer;
@@ -301,6 +302,9 @@ export type AgentDeps = {
   // Lekcja 5, Warsztat 3: profil klienta jako DANE dołączane do instrukcji czatu przed każdą odpowiedzią
   // ("" = brak profilu). Błąd odczytu → odpowiedź bez profilu (szczegóły w logu).
   profileInstructions?: () => Promise<string>;
+  // Lekcja 10, Warsztat 2: wspólny limit zapytań – zaraz po sesji (i odczycie trybu), przed walidacją i modelem.
+  // Brak = bez limitu (tylko testy).
+  rateLimit?: (session: AgentSession, endpoint: "czat" | "analiza") => Promise<RateLimitDecision>;
 };
 
 // conversationId (lekcja 5) – numer rozmowy w bazie; jak stats służy tylko przeglądarce i nie wraca na serwer.
@@ -530,6 +534,13 @@ export function createAgentHandler(deps: AgentDeps) {
       return text(AGENT_MESSAGES.badMode, 400);
     }
 
+    // Lekcja 10: limit zapytań (czat albo analiza) – przed walidacją wiadomości i historii, przed modelem.
+    // Odmowa: zwykły tekst – okno czatu i pole analizy pokazują go jako komunikat.
+    if (deps.rateLimit) {
+      const limit = await deps.rateLimit(session, mode === "analyze" ? "analiza" : "czat");
+      if (!limit.ok) return text(limit.message, limit.status);
+    }
+
     // mode=analyze: tylko tekst z pola wejściowego – sprawdzany przed wywołaniem modelu.
     let analyzeText = "";
     if (mode === "analyze") {
@@ -580,7 +591,7 @@ export function createAgentHandler(deps: AgentDeps) {
     }
 
     // 3. Konfiguracja modelu (klucz i model tylko po stronie serwera).
-    const models = deps.createModels({ sessionId: sessionId || deps.history.sessionIdFromToken(session.token) });
+    const models = deps.createModels({ sessionId: sessionId || deps.history.sessionIdFromToken(session.token), session });
     if (!models) return text(AGENT_MESSAGES.config, 500);
 
     if (mode === "analyze") {

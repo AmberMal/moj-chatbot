@@ -123,10 +123,13 @@ export function createImageTool({
   model,
   apiModelId,
   maxRetries = 1,
+  beforeGenerate,
 }: {
   model: ImageModel;
   apiModelId?: () => string | undefined;
   maxRetries?: number;
+  // Lekcja 10: limit zapytań – obraz z narzędzia agenta liczy się osobno. Zwraca komunikat odmowy albo null.
+  beforeGenerate?: () => Promise<string | null>;
 }) {
   return tool({
     description:
@@ -161,6 +164,8 @@ export function createImageTool({
       },
     ),
     execute: async ({ opis }, { abortSignal }): Promise<ImageToolOutput> => {
+      const refused = beforeGenerate ? await beforeGenerate() : null;
+      if (refused) return { ok: false, error: refused };
       const result = await generateAmberImage({ model, prompt: opis, abortSignal, maxRetries, apiModelId });
       if (!result.ok) {
         console.error(`[Amber] Narzędzie generujObraz: ${result.details}`);

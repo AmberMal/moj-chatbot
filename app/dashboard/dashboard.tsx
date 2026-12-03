@@ -17,13 +17,14 @@ type Card = {
   zrodlo: string;
   pobrano: string;
 };
-type SingleResult = { miasto: string; kraj: string; data: string; karty: Card[]; podsumowanie: string | null };
+type SingleResult = { miasto: string; kraj: string; data: string; karty: Card[]; podsumowanie: string | null; komunikatLimitu?: string };
 type CompareCity = { miasto: string; kraj: string; karty: Card[] };
 type CompareResult = {
   tryb: "porownanie";
   data: string;
   miasta: [CompareCity, CompareCity];
   rekomendacja: { miasto: string; uzasadnienie: string } | null;
+  komunikatLimitu?: string;
 };
 type Result = SingleResult | CompareResult;
 type Query = { miasto: string; miasto2?: string; data: string };
@@ -116,7 +117,9 @@ export default function Dashboard() {
         body: JSON.stringify(query),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok || !isValidResult(body)) {
+      // Lekcja 10: limit zapytań (429/503) – karty są, a komunikat stoi w miejscu podsumowania (komunikatLimitu).
+      const limited = (response.status === 429 || response.status === 503) && typeof body?.komunikatLimitu === "string";
+      if ((!response.ok && !limited) || !isValidResult(body)) {
         // Bez danych zastępczych: poprzednie karty nie zostają na ekranie.
         setResult(null);
         setError(typeof body?.error === "string" ? body.error : "Nie udało się pobrać danych. Spróbuj ponownie.");
@@ -221,6 +224,8 @@ export default function Dashboard() {
                 <strong>Rekomendacja Amber</strong>
                 {!shown || !isCompare(shown) ? (
                   <p>Ładuję…</p>
+                ) : shown.komunikatLimitu ? (
+                  <p>{shown.komunikatLimitu}</p>
                 ) : shown.rekomendacja ? (
                   <>
                     <p className="recommendation-city">Polecam: {shown.rekomendacja.miasto}</p>
@@ -236,7 +241,7 @@ export default function Dashboard() {
               <Cards karty={shown && !isCompare(shown) ? shown.karty : null} />
               <div className="trip-summary">
                 <strong>Podsumowanie Amber</strong>
-                <p>{!shown || isCompare(shown) ? "Ładuję…" : (shown.podsumowanie ?? "Podsumowanie niedostępne")}</p>
+                <p>{!shown || isCompare(shown) ? "Ładuję…" : (shown.komunikatLimitu ?? shown.podsumowanie ?? "Podsumowanie niedostępne")}</p>
               </div>
             </>
           )}

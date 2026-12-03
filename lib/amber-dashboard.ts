@@ -80,6 +80,9 @@ export type DashboardDeps = {
     | null;
   // Fast: rekomendacja jednego z dwóch miast (tylko dane kart). null = brak konfiguracji modelu.
   recommend?: ((input: RecommendInput) => Promise<string>) | null;
+  // Lekcja 10: wspólny limit zapytań (zaraz po sesji). Odmowa → karty (darmowe źródła) są, model NIE jest wywoływany,
+  // a komunikat stoi w miejscu podsumowania / rekomendacji (status 429 albo 503). Brak = bez limitu (tylko testy).
+  rateLimit?: (req: Request) => Promise<{ ok: true } | { ok: false; status: number; message: string }>;
   now?: () => Date;
   log?: (message: string) => void;
 };
@@ -442,6 +445,12 @@ export function createDashboardHandler(deps: DashboardDeps) {
   return async function handleDashboardRequest(req: Request): Promise<Response> {
     // 1. Najpierw sesja – bez niej 401, zanim cokolwiek zostanie pobrane.
     if (!(await deps.hasSession(req))) return json({ error: DASHBOARD_MESSAGES.unauthorized }, 401);
+    // Lekcja 10: limit zapytań – zaraz po sesji, przed walidacją. Odmowa wyłącza model (podsumowanie/rekomendację).
+    const limit = deps.rateLimit ? await deps.rateLimit(req) : null;
+    const refused = limit && !limit.ok ? limit : null;
+    const modelDeps: DashboardDeps = refused ? { ...deps, summarize: null, recommend: null } : deps;
+    const withLimit = (body: object) =>
+      refused ? json({ ...body, komunikatLimitu: refused.message }, refused.status) : json(body);
 
     // 2. Dane wejściowe.
     let body: unknown;
@@ -463,7 +472,11 @@ export function createDashboardHandler(deps: DashboardDeps) {
     if (!isRealDate(data)) return json({ error: DASHBOARD_MESSAGES.badDate }, 400);
 
     const at = now();
-    if (compare) return handleCompare(deps, [miasto, miasto2], data, at, log);
+    if (compare) {
+      const response = await handleCompare(modelDeps, [miasto, miasto2], data, at, log);
+      if (!refused || response.status !== 200) return response;
+      return withLimit(await response.json());
+    }
 
     // 3. Geokodowanie miasta – dokładnie raz (wynik używają karty Pogoda, Waluty, Święta, Wikipedia i Czas).
     //    Nieznane miasto → 400 (jak w Minimum). Geokodowanie niedostępne → karty bez danych (oprócz Wikipedii), status 200.
@@ -477,10 +490,10 @@ export function createDashboardHandler(deps: DashboardDeps) {
 
     // 5. Podsumowanie agenta – tylko na podstawie kart. Przy problemie: „Podsumowanie niedostępne”, karty zostają.
     let podsumowanie: string | null = null;
-    if (deps.summarize) {
+    if (modelDeps.summarize) {
       try {
         const text = (
-          await deps.summarize({
+          await modelDeps.summarize({
             miasto: place?.name ?? miasto,
             kraj: place?.country ?? "",
             data,
@@ -511,6 +524,6 @@ export function createDashboardHandler(deps: DashboardDeps) {
     }
 
     const result: DashboardResult = { miasto: place?.name ?? miasto, kraj: place?.country ?? "", data, karty, podsumowanie };
-    return json(result);
+    return withLimit(result);
   };
 }

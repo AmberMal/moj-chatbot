@@ -13,6 +13,7 @@ import {
   type LanguageModel,
 } from "ai";
 import type { KnowledgeFragment, SearchKnowledgeResult } from "./amber-knowledge-search";
+import type { RateLimitDecision } from "./amber-rate-limit";
 
 // ---------------------------------------------------------------------------
 // 1. Dozwolone wartości i typ wyniku
@@ -259,6 +260,8 @@ export type TriageDeps = {
   generate?: TriageGenerate;
   // Standard: wyszukiwanie w bazie wiedzy (ta sama funkcja co narzędzie searchKnowledge). Brak = bez bazy wiedzy.
   searchKnowledge?: (query: string) => Promise<SearchKnowledgeResult>;
+  // Lekcja 10: wspólny limit zapytań (zaraz po sesji, przed walidacją). Brak = bez limitu (tylko testy).
+  rateLimit?: (session: unknown) => Promise<RateLimitDecision>;
   log?: (message: string) => void;
 };
 
@@ -269,7 +272,11 @@ export function createTriageHandler(deps: TriageDeps) {
 
   return async function handleTriage(req: Request): Promise<Response> {
     // 1. Zalogowana osoba – PRZED odczytem treści i przed modelem.
-    if (!(await deps.getSession())) return json({ komunikat: TRIAGE_MESSAGES.unauthorized }, 401);
+    const session = await deps.getSession();
+    if (!session) return json({ komunikat: TRIAGE_MESSAGES.unauthorized }, 401);
+    // Lekcja 10: limit zapytań – zaraz po sesji, przed walidacją i modelem.
+    const limit = deps.rateLimit ? await deps.rateLimit(session) : null;
+    if (limit && !limit.ok) return json({ komunikat: limit.message }, limit.status);
 
     // 2. Dane wejściowe.
     let body: unknown;

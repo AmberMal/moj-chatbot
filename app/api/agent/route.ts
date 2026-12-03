@@ -27,7 +27,7 @@ import {
   signAgentChatTurn,
 } from "../../../lib/amber-history";
 import { createAgentHandler } from "../../../lib/amber-agent";
-import { createUserStores } from "../../../lib/supabase";
+import { createUserStores, rateLimitFor } from "../../../lib/supabase";
 import { createSupabaseServerClient } from "../../../lib/supabase-auth/server";
 import { createProfileTool, profileInstructions } from "../../../lib/amber-profile";
 
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     // 1. Zalogowana osoba – sprawdzana jako pierwsza (zweryfikowana sesja Supabase; bez niej 401).
     getSession: () => getApiSession(),
     // 2. Model i narzędzia – dopiero po sprawdzeniu sesji.
-    createModels: () => {
+    createModels: ({ session }) => {
       const apiKey = process.env.OPENROUTER_API_KEY;
       const modelId = process.env.OPENROUTER_MODEL;
       if (!apiKey || !modelId) return null;
@@ -74,6 +74,11 @@ export async function POST(req: Request) {
         generujObraz: createImageTool({
           model: imageProvider.imageModel(IMAGE_MODEL_ID),
           apiModelId: () => apiImageModel,
+          // Lekcja 10: obraz z narzędzia agenta liczy się w limicie jako osobne zapytanie („obraz”).
+          beforeGenerate: async () => {
+            const limit = await rateLimitFor("obraz")(session);
+            return limit.ok ? null : limit.message;
+          },
         }),
         // Lekcja 4: osiem narzędzi pomocniczych ("czas" zastępuje dawne "aktualnyCzas").
         pogoda: createWeatherTool(),
@@ -104,6 +109,8 @@ export async function POST(req: Request) {
     history: { deriveHistoryKey, sessionIdFromToken: historySessionId, checkChatHistory, signAgentChatTurn },
     generateAmberOutput,
     maxTextChars: MAX_USER_MESSAGE_CHARS,
+    // Lekcja 10, Warsztat 2: wspólny limit zapytań (api_usage, klucz secret po sprawdzeniu sesji).
+    rateLimit: (session, endpoint) => rateLimitFor(endpoint)(session),
     // Lekcja 5, Warsztat 2: zapis rozmów w Supabase (po sprawdzeniu sesji i po zakończeniu odpowiedzi).
     conversations: () => userStores.conversations,
     // Lekcja 5, Warsztat 3: profil klienta jako dane w instrukcjach (przed każdą odpowiedzią).

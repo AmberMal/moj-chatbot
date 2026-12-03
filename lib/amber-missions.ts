@@ -16,6 +16,7 @@ import {
   type ToolSet,
 } from "ai";
 import type { KnowledgeFragment, SearchKnowledgeResult } from "./amber-knowledge-search";
+import type { RateLimitDecision } from "./amber-rate-limit";
 
 // ---------------------------------------------------------------------------
 // 1. Typy wspólne
@@ -804,6 +805,8 @@ export type MissionDeps = {
   searchKnowledge?: ((query: string) => Promise<SearchKnowledgeResult>) | null;
   // Warsztat 3 (Dla szybkich): zapis wyniku w mission_runs (klient zalogowanej osoby, RLS). null = brak bazy.
   saveRun?: ((row: { mission: string; input: string; result: string }) => Promise<number>) | null;
+  // Lekcja 10: wspólny limit zapytań (zaraz po sesji, przed walidacją). Brak = bez limitu (tylko testy).
+  rateLimit?: (session: unknown) => Promise<RateLimitDecision>;
   run?: MissionRun;
   now?: () => Date;
   timeoutMs?: number;
@@ -820,6 +823,9 @@ export function createMissionHandler(deps: MissionDeps) {
   return async (req: Request): Promise<Response> => {
     const session = await deps.getSession();
     if (!session) return json({ komunikat: MISSION_MESSAGES.unauthorized }, 401);
+    // Lekcja 10: limit zapytań – zaraz po sesji, przed walidacją i modelem.
+    const limit = deps.rateLimit ? await deps.rateLimit(session) : null;
+    if (limit && !limit.ok) return json({ komunikat: limit.message }, limit.status);
 
     let body: unknown;
     try {

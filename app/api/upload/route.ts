@@ -1,6 +1,6 @@
 import { getApiSession } from "../../../lib/auth";
 import { createUploadApi } from "../../../lib/amber-knowledge";
-import { getUserKnowledgeStore } from "../../../lib/supabase";
+import { getUserKnowledgeStore, rateLimitFor } from "../../../lib/supabase";
 
 // Lekcja 6, Warsztat 2: baza wiedzy – GET lista dokumentów, POST import z postępem (fragmenty + embeddingi),
 // DELETE usunięcie dokumentu. Zawsze najpierw sesja (bez niej 401), dopiero potem baza i model.
@@ -12,6 +12,8 @@ const api = createUploadApi({
   getSession: () => getApiSession(),
   // Lekcja 7: baza wiedzy zalogowanej osoby (klient jej sesji, RLS).
   getStore: getUserKnowledgeStore,
+  // Lekcja 10: wspólny limit zapytań – dodawanie dokumentów (embeddingi).
+  rateLimit: rateLimitFor("baza-wiedzy"),
 });
 
 export async function GET(req: Request) {
