@@ -17,6 +17,11 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/" ||
     // Lekcja 11, Warsztat 1 (Standard): 15-sekundowa rolka – bez logowania, bez danych.
     pathname === "/rolka" ||
+    // Lekcja 11, Warsztat 3: pliki wykończenia (ikona, podgląd linku, manifest) – komunikatory i telefon pobierają je bez logowania.
+    pathname === "/icon" ||
+    pathname === "/apple-icon" ||
+    pathname === "/opengraph-image" ||
+    pathname === "/manifest.webmanifest" ||
     pathname === LOGIN_PAGE ||
     pathname.startsWith(`${LOGIN_PAGE}/`) ||
     pathname.startsWith("/api/") ||

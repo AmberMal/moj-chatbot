@@ -26,3 +26,19 @@ export function displaySiteUrl(raw: string | undefined | null): string | null {
     return null;
   }
 }
+
+// Lekcja 11, Warsztat 3: adres bazowy dla metadataBase (pełne adresy obrazka podglądu linku). Tylko https/http.
+export function siteUrlBase(raw: string | undefined | null): URL | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? new URL(url.origin) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Kolory do ikony, podglądu linku i manifestu (te same co strona powitalna).
+export const BRAND_YELLOW = "#f0c143";
+export const BRAND_NAVY = "#1f2d3d";
+export const BRAND_INK = "#111111";

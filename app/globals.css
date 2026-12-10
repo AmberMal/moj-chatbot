@@ -17,6 +17,8 @@
   --border: #e4e2dc;
   --danger: #b42318;
   --danger-soft: #fdecec;
+  --danger-ink: #8a1f1f;   /* tekst błędu */
+  --danger-line: #e0a0a0;
   --ok: #1e6b2f;
   --ok-soft: #e3f4e6;
   --radius: 14px;
@@ -152,10 +154,10 @@ h1 { margin: 0; font-size: 26px; }
 .error {
   margin: 0;
   padding: 10px 14px;
-  border: 1px solid #e0a0a0;
+  border: 1px solid var(--danger-line);
   border-radius: 12px;
   background: var(--danger-soft);
-  color: #8a1f1f;
+  color: var(--danger-ink);
 }
 
 /* Pole wiadomości – przyklejone do dołu ekranu */
@@ -178,7 +180,7 @@ h1 { margin: 0; font-size: 26px; }
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-size: 16px;
   font-family: inherit;
@@ -276,7 +278,7 @@ h1 { margin: 0; font-size: 26px; }
 /* Lekcja 3 (B): wygenerowane obrazy */
 .generated { display: block; max-width: 100%; max-height: 360px; border-radius: 12px; }
 .image-request { opacity: 0.75; }
-.image-error { color: #8a1f1f; }
+.image-error { color: var(--danger-ink); }
 .generated-block { display: block; margin-top: 6px; }
 .generating { display: block; color: var(--muted); font-style: italic; }
 .image-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; white-space: normal; }
@@ -334,7 +336,7 @@ h1 { margin: 0; font-size: 26px; }
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   font-size: 16px;
   font-weight: 400;
   font-family: inherit;
@@ -386,9 +388,9 @@ h1 { margin: 0; font-size: 26px; }
 .card-state { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: middle; }
 .state-ok { background: var(--ok-soft); color: var(--ok); }
 .state-loading { background: #ececec; color: #555; }
-.state-missing { background: #fbe3e3; color: #8a1f1f; }
+.state-missing { background: #fbe3e3; color: var(--danger-ink); }
 .card-loading { color: var(--muted); }
-.card-missing { font-weight: 600; color: #8a1f1f; }
+.card-missing { font-weight: 600; color: var(--danger-ink); }
 .card-reason { color: #8a5a5a; font-size: 12px; }
 /* Lekcja 4, Warsztat 3 (Fast): tryb „Porównaj” */
 .mode-switch { display: inline-flex; align-self: flex-start; gap: 0; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--surface); }
@@ -576,46 +578,46 @@ h1 { margin: 0; font-size: 26px; }
 /* Lekcja 7: logowanie i konta (Supabase Auth) */
 .user-email { align-self: center; margin-right: auto; font-size: 0.9rem; color: var(--muted, #555); overflow-wrap: anywhere; }
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
-.auth-tab { flex: 1; padding: 8px 12px; border: 1px solid #d9d4c7; border-radius: 10px; background: transparent; font: inherit; cursor: pointer; }
-.auth-tab.active { background: #F0C143; border-color: #F0C143; font-weight: 600; color: #111; }
-.login input[type="email"], .login input[type="password"] { width: 100%; padding: 10px 12px; border: 1px solid #d9d4c7; border-radius: 10px; font: inherit; box-sizing: border-box; }
-.auth-submit { padding: 10px 16px; border: 0; border-radius: 10px; background: #F0C143; color: #111; font: inherit; font-weight: 600; cursor: pointer; }
+.auth-tab { flex: 1; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: transparent; font: inherit; cursor: pointer; }
+.auth-tab.active { background: var(--accent); border-color: var(--accent); font-weight: 600; color: #111; }
+.login input[type="email"], .login input[type="password"] { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; box-sizing: border-box; }
+.auth-submit { padding: 10px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #111; font: inherit; font-weight: 600; cursor: pointer; }
 .auth-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 .auth-info { margin: 0; color: #2f6b2f; }
 
 /* Lekcja 7, Warsztat 3: logowanie przez Google, imię i avatar */
 .auth-divider { text-align: center; color: var(--muted); font-size: 0.9rem; }
-.auth-google { display: block; text-align: center; padding: 10px 16px; border: 1px solid #d9d4c7; border-radius: 10px; background: #fff; color: #111; font-weight: 600; text-decoration: none; }
-.auth-google:hover { border-color: #F0C143; }
+.auth-google { display: block; text-align: center; padding: 10px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: #111; font-weight: 600; text-decoration: none; }
+.auth-google:hover { border-color: var(--accent); }
 .auth-google.disabled { opacity: 0.6; pointer-events: none; }
 .user-info { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
 .user-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
 .user-text { display: flex; flex-direction: column; min-width: 0; }
 .user-name { font-weight: 600; overflow-wrap: anywhere; }
 .user-info .user-email { margin-right: 0; }
-.user-initial { display: inline-flex; align-items: center; justify-content: center; background: #F0C143; color: #111; font-weight: 700; font-size: 15px; }
+.user-initial { display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: #111; font-weight: 700; font-size: 15px; }
 
 /* Lekcja 8, Warsztat 1: misja „Triage maili” */
 .triage-form { display: flex; flex-direction: column; gap: 8px; }
 .triage-form label { font-weight: 600; }
-.triage-form textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #d9d4c7; border-radius: 12px; font: inherit; resize: vertical; background: #fff; }
+.triage-form textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--border); border-radius: 12px; font: inherit; resize: vertical; background: var(--surface); }
 .triage-form .auth-submit { align-self: flex-start; }
 .triage-cards { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 12px; }
-.triage-card { background: #fff; border: 1px solid #e6e1d4; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.triage-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .triage-failed { border-color: #e7b4ad; }
 .triage-head { display: flex; flex-direction: column; }
 .triage-from { font-weight: 700; }
 .triage-subject { color: var(--muted); }
 .triage-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.triage-tags .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #f3efe4; font-size: 0.85rem; }
+.triage-tags .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--surface-alt); font-size: 0.85rem; }
 .triage-tags .priority-high { background: #f8d7d2; }
 .triage-tags .priority-mid { background: #fcefc6; }
 .triage-tags .priority-low { background: #e3efe0; }
 .triage-reason { margin: 0; font-style: italic; color: var(--muted); }
-.triage-draft { white-space: pre-wrap; background: #faf8f2; border-radius: 10px; padding: 10px 12px; }
+.triage-draft { white-space: pre-wrap; background: var(--surface-alt); border-radius: 10px; padding: 10px 12px; }
 .triage-card .logout { align-self: flex-start; }
 .triage-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.triage-summary .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #f3efe4; font-weight: 600; }
+.triage-summary .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--surface-alt); font-weight: 600; }
 .triage-summary .priority-high { background: #f8d7d2; }
 .triage-summary .priority-mid { background: #fcefc6; }
 .triage-summary .priority-low { background: #e3efe0; }
@@ -623,21 +625,21 @@ h1 { margin: 0; font-size: 26px; }
 
 /* Lekcja 8, Warsztat 2: misje */
 .mission-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
-.mission-choice { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid #e6e1d4; border-radius: 12px; background: #fff; font: inherit; cursor: pointer; }
+.mission-choice { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font: inherit; cursor: pointer; }
 .mission-choice.active { border-color: #e2b93b; box-shadow: 0 0 0 2px #f3dd8c; }
 .mission-choice span { color: var(--muted); font-size: 0.9em; }
 .mission-field { display: flex; flex-direction: column; gap: 6px; }
-.mission-field input { padding: 10px 12px; border: 1px solid #d9d4c7; border-radius: 10px; font: inherit; background: #fff; }
+.mission-field input { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--surface); }
 .mission-field small { color: var(--muted); font-weight: 400; align-self: flex-end; }
-.mission-report { margin-top: 20px; background: #fff; border: 1px solid #e6e1d4; border-radius: 14px; padding: 16px 20px; }
+.mission-report { margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; }
 .mission-report h2 { margin-top: 0; }
 .mission-report h3 { margin-bottom: 6px; }
 .mission-report a { word-break: break-word; }
 .mission-table-wrap { overflow-x: auto; }
 .mission-table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-.mission-table th, .mission-table td { border: 1px solid #e6e1d4; padding: 8px 10px; text-align: left; vertical-align: top; }
-.mission-table thead th { background: #faf6ea; }
-.mission-table tbody th { background: #fcfaf4; font-weight: 600; }
+.mission-table th, .mission-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+.mission-table thead th { background: var(--surface-alt); }
+.mission-table tbody th { background: var(--surface-alt); font-weight: 600; }
 .mission-table td.no-data { color: var(--muted); font-style: italic; }
 .mission-sources { list-style: none; padding-left: 0; }
 .mission-sources li { margin: 2px 0; }
@@ -647,10 +649,10 @@ h1 { margin: 0; font-size: 26px; }
 .mission-audience { margin: -4px 0 8px; color: var(--muted); }
 .mission-copy { margin-top: 12px; }
 /* Lekcja 8, W3: pole wieloliniowe i szkic z zachowanymi liniami */
-.mission-field textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d9d4c7; border-radius: 10px; font: inherit; background: #fff; resize: vertical; }
+.mission-field textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--surface); resize: vertical; }
 .mission-report section p { white-space: pre-wrap; }
 .mission-contract h2 { margin: 0 0 6px; font-size: 20px; }
-.mission-contract details { background: #fff; border: 1px solid #e6e1d4; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.mission-contract details { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
 .mission-contract summary { cursor: pointer; font-weight: 600; }
 .mission-contract dl { margin: 10px 0 0; }
 .mission-contract dt { font-weight: 600; margin-top: 8px; }
@@ -659,7 +661,7 @@ h1 { margin: 0; font-size: 26px; }
 .mission-runs { margin-top: 16px; }
 .mission-runs h3 { margin: 0 0 6px; font-size: 16px; }
 .mission-runs ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.mission-run { width: 100%; text-align: left; padding: 8px 12px; border: 1px solid #e6e1d4; border-radius: 10px; background: #fff; font: inherit; cursor: pointer; }
+.mission-run { width: 100%; text-align: left; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; cursor: pointer; }
 .mission-run span { color: var(--muted); }
 .mission-saved { margin: 0 0 8px; color: var(--muted); font-size: 0.9em; }
 
@@ -763,7 +765,7 @@ h1 { margin: 0; font-size: 26px; }
 .profile-known span { color: var(--muted); }
 /* 27.11 – Profil, wariant 1: „Najważniejsze dla Amber” jako karty z ołówkiem */
 .pref-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.pref-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid transparent; border-radius: 12px; background: #f6f3ea; font: inherit; color: var(--ink); cursor: pointer; }
+.pref-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-alt); font: inherit; color: var(--ink); cursor: pointer; }
 .pref-card:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-soft); }
 .pref-empty { background: none; border: 1.5px dashed var(--border); }
 .pref-cap { font-size: 12px; letter-spacing: 0.03em; color: var(--muted); font-weight: 600; }
@@ -771,7 +773,7 @@ h1 { margin: 0; font-size: 26px; }
 .pref-empty .pref-value { font-size: 15px; font-weight: 600; color: #8a6100; }
 .pref-pencil { position: absolute; top: 10px; right: 12px; color: var(--muted); font-size: 15px; }
 .pref-editing { cursor: default; grid-column: 1 / -1; border-color: var(--accent); background: var(--surface); }
-.pref-editing input, .pref-editing select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: #fff; }
+.pref-editing input, .pref-editing select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--surface); }
 .pref-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .pref-save { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
 /* 27.11 – Profil, wariant 2: znaczniki do kliknięcia */
@@ -784,7 +786,7 @@ h1 { margin: 0; font-size: 26px; }
 .chip-add { border-style: dashed; color: #8a6100; font-weight: 600; }
 .pref-hint { font-size: 12px; color: var(--muted); }
 .chip-other { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.chip-other input { flex: 1 1 200px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: #fff; }
+.chip-other input { flex: 1 1 200px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--surface); }
 /* 27.11 – Profil, wariant 3: pola z etykietą w środku i jeden „Zapisz zmiany” */
 .float-fields { display: flex; flex-direction: column; gap: 10px; }
 .float-field { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: text; }
@@ -798,8 +800,8 @@ h1 { margin: 0; font-size: 26px; }
 .profile-message { grid-column: 1 / -1; margin: 0; }
 .profile-preview { align-self: stretch; }
 .profile-clear-row { grid-column: 1; }
-.pref-open { grid-column: 1 / -1; cursor: default; background: #f6f3ea; }
-.pref-open:hover { border-color: transparent; background: #f6f3ea; }
+.pref-open { grid-column: 1 / -1; cursor: default; background: var(--surface-alt); }
+.pref-open:hover { border-color: transparent; background: var(--surface-alt); }
 /* 27.11: wyraźniejsze nazwy pozycji w „Najważniejsze dla Amber” (większe, czarne, pogrubione) */
 .pref-open .pref-cap { font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: 0; }
 /* 27.11: znaczniki trochę węższe, żeby „+ inne” mieściło się w jednym rzędzie obok „sklep” */
@@ -808,7 +810,7 @@ h1 { margin: 0; font-size: 26px; }
 /* 27.11 – Triage, wariant 1: duże pole „Wklej maile tutaj” */
 .triage-drop { position: relative; }
 .triage-drop textarea { min-height: 220px; border: 2px dashed #ef9f27; background: var(--accent-soft); border-radius: 16px; padding: 16px; }
-.triage-drop.has-text textarea { border-style: solid; border-color: var(--accent-line); background: #fff; }
+.triage-drop.has-text textarea { border-style: solid; border-color: var(--accent-line); background: var(--surface); }
 .triage-drop textarea:focus-visible { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-soft); }
 .triage-drop-hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; pointer-events: none; color: #633806; text-align: center; }
 .triage-drop-hint strong { font-size: 17px; }
@@ -816,13 +818,13 @@ h1 { margin: 0; font-size: 26px; }
 .triage-drop-icon { font-size: 30px; line-height: 1; }
 .triage-sort { border-radius: 10px; min-height: 42px; padding: 8px 18px; font-weight: 700; }
 /* 27.11 – Misje: listy do wyboru i znaczniki kryteriów */
-.mission-field select { padding: 10px 12px; border: 1px solid #d9d4c7; border-radius: 10px; font: inherit; background: #fff; }
+.mission-field select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--surface); }
 .mission-field[role="group"] { gap: 8px; }
 .mission-field[role="group"] > span { font-weight: 600; }
 /* 27.11: listy wyboru w Misjach – krótsze (do ok. 340 px) i wyższe (46 px), wyraźna czcionka */
 .mission-field select { width: 100%; max-width: 340px; box-sizing: border-box; height: 46px; padding: 0 38px 0 14px; font-size: 16px; color: var(--ink);
-  border: 1px solid #d9d4c7; border-radius: 12px; -webkit-appearance: none; appearance: none;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23555' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center; }
+  border: 1px solid var(--border); border-radius: 12px; -webkit-appearance: none; appearance: none;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23555' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center; }
 .mission-field select:focus-visible { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 3px var(--accent-soft); }
 .mission-field select + input { max-width: 340px; }
 /* 27.11 – Misje: numery kroków, liczniki przy nagłówku, przycisk z informacją, większe ikony kafelków */
@@ -833,21 +835,21 @@ h1 { margin: 0; font-size: 26px; }
 .mission-field[role="group"] small.mission-hint { align-self: flex-start; }
 .mission-run-btn { min-height: 44px; padding: 8px 20px; border-radius: 10px; font-weight: 700; }
 .mission-icon { width: 46px; height: 46px; border-radius: 50%; background: var(--accent-soft); display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-.mission-choice.active .mission-icon { background: #fff; }
+.mission-choice.active .mission-icon { background: var(--surface); }
 /* 27.11 – Misje w stylu Profilu: jedna biała karta formularza, w niej beżowe podkarty kroków (pogrubiona nazwa, znaczniki, podpowiedź pod spodem) */
 .missions-page h1 { text-align: left; }
 .missions-page .mission-list, .missions-page .mission-contract, .missions-page .triage-form, .missions-page .mission-runs, .missions-page .mission-report { max-width: 720px; width: 100%; box-sizing: border-box; }
-.missions-page .mission-contract { background: #fff; border: 1px solid var(--border); border-radius: 14px 14px 0 0; border-bottom: none; padding: 18px 18px 4px; margin-bottom: -16px; }
+.missions-page .mission-contract { background: var(--surface); border: 1px solid var(--border); border-radius: 14px 14px 0 0; border-bottom: none; padding: 18px 18px 4px; margin-bottom: -16px; }
 .missions-page .mission-contract h2 { margin: 0 0 6px; font-size: 18px; }
 .missions-page .mission-contract .mission-desc { font-size: 14px; }
-.missions-page .triage-form { background: #fff; border: 1px solid var(--border); border-top: none; border-radius: 0 0 14px 14px; padding: 8px 18px 18px; gap: 12px; }
-.missions-page .mission-field { background: #f6f3ea; border: none; border-radius: 12px; padding: 14px 16px; gap: 8px; text-align: left; }
+.missions-page .triage-form { background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 14px 14px; padding: 8px 18px 18px; gap: 12px; }
+.missions-page .mission-field { background: var(--surface-alt); border: none; border-radius: 12px; padding: 14px 16px; gap: 8px; text-align: left; }
 .missions-page .mission-field .chip-row { justify-content: flex-start; }
-.missions-page .mission-field .chip { background: #fff; }
+.missions-page .mission-field .chip { background: var(--surface); }
 .missions-page .mission-field .chip-on { background: var(--accent); }
 .missions-page .mission-hint, .missions-page .mission-field small { align-self: flex-start !important; text-align: left; font-size: 12px; }
 .missions-page .step-title { font-size: 16px; }
-.missions-page .mission-field textarea, .missions-page .mission-field input[type="text"] { background: #fff; }
+.missions-page .mission-field textarea, .missions-page .mission-field input[type="text"] { background: var(--surface); }
 .missions-page .mission-run-btn { align-self: flex-start; margin-top: 4px; }
 .missions-page .mission-runs { margin-top: 16px; }
 
@@ -855,11 +857,11 @@ h1 { margin: 0; font-size: 26px; }
 :root { --sub-card: #f6f3ea; }
 
 /* Historia: lista rozmów w białej karcie, każda rozmowa = beżowa podkarta */
-.history-list { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px; gap: 10px; }
+.history-list { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; gap: 10px; }
 .history-item { background: var(--sub-card); border: 1px solid transparent; border-radius: 12px; box-shadow: none; padding: 12px 14px; }
 .history-item:hover { background: var(--accent-soft); border-color: var(--accent-hover); }
 .history-title { font-weight: 700; font-size: 16px; }
-.history-empty { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+.history-empty { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
 
 /* Baza wiedzy: karty białe, dokumenty jako beżowe podkarty zamiast wierszy tabeli */
 .upload-page .profile-card { border-radius: 14px; box-shadow: none; }
@@ -874,19 +876,19 @@ h1 { margin: 0; font-size: 26px; }
 .upload-page .upload-table td:nth-child(3) { grid-area: data; font-size: 13px; color: var(--muted); }
 .upload-page .upload-table td:nth-child(3)::before { content: "dodano "; }
 .upload-page .upload-table td:last-child { grid-area: usun; padding-left: 12px; }
-.upload-page .upload-form input, .upload-page .upload-form textarea { background: #fff; }
+.upload-page .upload-form input, .upload-page .upload-form textarea { background: var(--surface); }
 
 /* Triage: pole i przycisk w białej karcie, każdy mail = beżowa podkarta z paskiem priorytetu */
-.triage-page:not(.missions-page) .triage-form { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.triage-page:not(.missions-page) .triage-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
 .triage-card { background: var(--sub-card); border-top: none; border-right: none; border-bottom: none; }
-.triage-cards { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-.triage-card .triage-draft { background: #fff; }
+.triage-cards { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.triage-card .triage-draft { background: var(--surface); }
 .triage-from { font-size: 16px; }
 
 /* Dashboard podróży: formularz w białej karcie, wyniki jako beżowe podkarty */
-.dashboard-page .trip-form { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
-.dashboard-page .trip-form input { background: #fff; }
-.dashboard-page .trip-result { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.dashboard-page .trip-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.dashboard-page .trip-form input { background: var(--surface); }
+.dashboard-page .trip-result { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
 .dashboard-page .card { background: var(--sub-card); border: none; box-shadow: none; border-radius: 12px; }
 /* 27.11: większe logo AMBER na szerokim oknie (z kolumną przycisków po prawej) */
 @media (min-width: 1000px) {
@@ -903,7 +905,7 @@ h1 { margin: 0; font-size: 26px; }
 .composer button:disabled { opacity: 0.6; }
 .composer button.secondary { font-weight: 600; }
 /* 4. „Pomysły na obraz” jak znaczniki w Misjach i Profilu */
-.suggestions { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; gap: 8px; }
+.suggestions { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; gap: 8px; }
 .suggestions > span { font-size: 14px; font-weight: 700; color: var(--ink); }
 .suggestions button { padding: 7px 14px; border-radius: 20px; font-size: 14px; background: var(--sub-card, #f6f3ea); border-color: transparent; text-align: left; }
 .suggestions button:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-hover); }
@@ -948,7 +950,7 @@ h1 { margin: 0; font-size: 26px; }
 .exit-icon { margin-right: 6px; }
 @media (min-width: 1000px) {
   main.chat:has(> .messages) > .toolbar > .logout-exit { border: 1px solid var(--border) !important; background: transparent !important; color: var(--ink) !important; padding: 4px 12px !important; border-radius: 8px; margin-top: 62px !important; font-weight: 600; }
-  main.chat:has(> .messages) > .toolbar > .logout-exit:hover:not(:disabled) { border-color: #e0a0a0 !important; background: var(--danger-soft) !important; color: #8a1f1f !important; }
+  main.chat:has(> .messages) > .toolbar > .logout-exit:hover:not(:disabled) { border-color: #e0a0a0 !important; background: var(--danger-soft) !important; color: var(--danger-ink) !important; }
 }
 /* 27.11: podstrony (Profil, Historia, Baza wiedzy, Misje, Triage, Dashboard) jak czat – „Wróć do czatu” w kolumnie
    tuż obok treści, a nie przy samej krawędzi ekranu; całość wyśrodkowana, bez pustego pasa między treścią a linkiem. */
@@ -980,7 +982,7 @@ h1 { margin: 0; font-size: 26px; }
 
 /* Lekcja 9, Warsztat 3: strona /briefings – karty jak na innych podstronach; kliknięcie w kartę rozwija treść */
 .briefings-page .briefings-note { margin: 0; color: var(--muted, #666); font-size: 14px; }
-.briefing-list { list-style: none; margin: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; max-width: 760px; width: 100%; box-sizing: border-box; }
+.briefing-list { list-style: none; margin: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 760px; width: 100%; box-sizing: border-box; }
 .briefing-card { list-style: none; background: var(--sub-card); border-radius: 12px; border: 1px solid transparent; transition: border-color .15s, background .15s; }
 .briefing-card:hover { border-color: var(--accent-hover); background: var(--accent-soft); }
 .briefing-details > summary { list-style: none; cursor: pointer; display: block; padding: 12px 14px; border-radius: 12px; }
@@ -988,7 +990,7 @@ h1 { margin: 0; font-size: 26px; }
 .briefing-details > summary:focus-visible { outline: 2px solid var(--link, #1a5fb4); outline-offset: 2px; }
 .briefing-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .briefing-meta time { font-weight: 600; }
-.briefing-badge { background: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.briefing-badge { background: var(--surface); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 .briefing-status-ok { background: #e3f4e5; }
 .briefing-status-partial { background: #fde9b0; }
 .briefing-status-error { background: #fbe3e3; }
@@ -997,7 +999,7 @@ h1 { margin: 0; font-size: 26px; }
 .briefing-toggle::before { content: "▸ Pokaż całość"; }
 .briefing-details[open] .briefing-toggle::before { content: "▾ Zwiń"; }
 .briefing-details[open] .briefing-preview { display: none; }
-.briefing-content { font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; background: #fff; border-radius: 10px; padding: 10px 12px; margin: 0 14px 14px; }
+.briefing-content { font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; background: var(--surface); border-radius: 10px; padding: 10px 12px; margin: 0 14px 14px; }
 .briefing-gap { height: 8px; }
 .briefing-link { padding-left: 16px; }
 .briefing-link a { color: var(--link, #1a5fb4); font-size: 13px; }
@@ -1033,7 +1035,7 @@ h1 { margin: 0; font-size: 26px; }
 .landing .landing-logo { display: inline-block; font-size: 44px; padding: 14px 24px 0 26px; }
 .landing-link {
   color: var(--landing-navy); font-weight: 600; text-decoration: none; padding: 9px 16px; border-radius: 8px;
-  border: 1px solid var(--landing-line); background: #fff; transition: border-color 0.2s, transform 0.2s var(--landing-ease);
+  border: 1px solid var(--landing-line); background: var(--surface); transition: border-color 0.2s, transform 0.2s var(--landing-ease);
 }
 .landing-link:hover { border-color: var(--landing-navy); transform: translateY(-1px); }
 
@@ -1068,14 +1070,14 @@ h1 { margin: 0; font-size: 26px; }
   position: absolute; top: -11px; left: 50%; transform: translateX(-50%); z-index: 1; background: var(--accent); color: var(--accent-ink);
   font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 12px; border-radius: 999px;
 }
-.demo-window { background: #fff; border: 1px solid var(--landing-line); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(31, 45, 61, 0.1); }
+.demo-window { background: var(--surface); border: 1px solid var(--landing-line); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(31, 45, 61, 0.1); }
 .demo-bar { display: none; }
 .demo-body { padding: 28px 20px 22px; display: flex; flex-direction: column; gap: 12px; }
 .demo-msg { margin: 0; display: grid; max-width: 86%; padding: 11px 15px; border-radius: 14px; font-size: 16px; line-height: 1.5; }
 .demo-msg > span { grid-area: 1 / 1; }
 .demo-sizer { visibility: hidden; }
 .demo-user { align-self: flex-end; background: var(--landing-navy); color: #fff; border-bottom-right-radius: 4px; }
-.demo-bot { align-self: flex-start; background: #f4f3ef; color: var(--landing-text); border-bottom-left-radius: 4px; }
+.demo-bot { align-self: flex-start; background: var(--surface-alt); color: var(--landing-text); border-bottom-left-radius: 4px; }
 .demo-bot:not(.is-shown) { opacity: 0; transform: translateY(8px); }
 .demo-bot.is-shown { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.3s var(--landing-ease); }
 .demo-caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.15em; background: currentColor; animation: landing-caret 0.9s steps(1) infinite; }
@@ -1101,8 +1103,8 @@ h1 { margin: 0; font-size: 26px; }
 .compare-card p { margin: 0; }
 .compare-card p + p { margin-top: 8px; }
 .compare-label { font-size: 13px !important; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--landing-muted); }
-.compare-before { background: #f7f6f3; color: var(--landing-muted); }
-.compare-after { background: #fff; border: 1px solid var(--landing-line); box-shadow: 0 10px 30px rgba(31, 45, 61, 0.08); }
+.compare-before { background: var(--surface-alt); color: var(--landing-muted); }
+.compare-after { background: var(--surface); border: 1px solid var(--landing-line); box-shadow: 0 10px 30px rgba(31, 45, 61, 0.08); }
 .compare-after .compare-label { color: var(--landing-navy); }
 
 /* 3. Funkcje – trzy kolumny z żółtymi numerami w kółkach (jak ikona telefonu na stronie firmy) */
@@ -1135,7 +1137,7 @@ h1 { margin: 0; font-size: 26px; }
 .band-lead { margin: 0 0 24px; color: var(--landing-muted); }
 .situations { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .situation {
-  padding: 12px 20px; border: 1px solid var(--landing-line); border-radius: 999px; background: #fff; font-size: 16px;
+  padding: 12px 20px; border: 1px solid var(--landing-line); border-radius: 999px; background: var(--surface); font-size: 16px;
   transition: border-color 0.2s, transform 0.2s var(--landing-ease);
 }
 .situation:hover { border-color: var(--accent); transform: translateY(-2px); }
@@ -1143,7 +1145,7 @@ h1 { margin: 0; font-size: 26px; }
 /* 6. Pytania i odpowiedzi */
 .landing-faq { max-width: 760px; }
 .faq { display: flex; flex-direction: column; gap: 10px; }
-.faq-item { background: #fff; border: 1px solid var(--landing-line); border-radius: 12px; transition: border-color 0.2s; }
+.faq-item { background: var(--surface); border: 1px solid var(--landing-line); border-radius: 12px; transition: border-color 0.2s; }
 .faq-item[open], .faq-item:hover { border-color: var(--accent); }
 .faq-item summary { cursor: pointer; list-style: none; padding: 18px 52px 18px 22px; font-weight: 600; font-size: 17px; position: relative; border-radius: 12px; }
 .faq-item summary::-webkit-details-marker { display: none; }
@@ -1259,7 +1261,7 @@ h1 { margin: 0; font-size: 26px; }
 .rolka-line { display: block; width: 22cqw; height: 0.8cqh; margin-top: 3.5cqh; border-radius: 1cqh; background: var(--accent); }
 .rolka-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 3cqh; text-align: left; }
 .rolka-item {
-  display: flex; align-items: center; gap: 4cqw; padding: 2.6cqh 5cqw; border-radius: 2cqh; background: #fff; border: 1px solid var(--landing-line);
+  display: flex; align-items: center; gap: 4cqw; padding: 2.6cqh 5cqw; border-radius: 2cqh; background: var(--surface); border: 1px solid var(--landing-line);
   box-shadow: 0 1cqh 3cqh rgba(31, 45, 61, 0.08);
   animation: rolka-in 0.6s var(--landing-ease) var(--in) both;
 }
@@ -1297,36 +1299,36 @@ h1 { margin: 0; font-size: 26px; }
 .admin-top { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .admin-page .admin-logo { font-size: 26px; padding: 8px 14px 0 16px; }
 .admin-badge { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--landing-muted); }
-.admin-back { margin-left: auto; color: var(--landing-navy); font-weight: 600; text-decoration: none; padding: 8px 14px; border: 1px solid var(--landing-line); border-radius: 8px; background: #fff; }
+.admin-back { margin-left: auto; color: var(--landing-navy); font-weight: 600; text-decoration: none; padding: 8px 14px; border: 1px solid var(--landing-line); border-radius: 8px; background: var(--surface); }
 .admin-back:hover { border-color: var(--landing-navy); }
-.admin-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: #f4f3ef; border-radius: 12px; align-self: flex-start; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: var(--surface-alt); border-radius: 12px; align-self: flex-start; }
 .admin-tab { padding: 8px 16px; border-radius: 8px; color: var(--landing-text); text-decoration: none; font-weight: 600; font-size: 15px; }
-.admin-tab:hover { background: #fff; }
+.admin-tab:hover { background: var(--surface); }
 .admin-tab[aria-current="page"] { background: var(--landing-navy); color: #fff; }
 .admin-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.admin-tile { background: #fff; border: 1px solid var(--landing-line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.admin-tile { background: var(--surface); border: 1px solid var(--landing-line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
 .admin-tile h2 { margin: 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--landing-muted); }
 .admin-value { margin: 0; font-size: 30px; font-weight: 700; color: var(--landing-navy); }
 .admin-source { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--landing-muted); }
-.admin-source code, .admin-note code { font-size: 12px; background: #f4f3ef; padding: 1px 5px; border-radius: 4px; }
+.admin-source code, .admin-note code { font-size: 12px; background: var(--surface-alt); padding: 1px 5px; border-radius: 4px; }
 .admin-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.admin-chart { margin: 0; background: #fff; border: 1px solid var(--landing-line); border-radius: 14px; padding: 14px 14px 8px; }
+.admin-chart { margin: 0; background: var(--surface); border: 1px solid var(--landing-line); border-radius: 14px; padding: 14px 14px 8px; }
 .admin-chart figcaption { font-weight: 700; font-size: 15px; margin: 2px 4px 8px; }
 .admin-chart-box { height: 220px; }
 .admin-note { margin: 0; font-size: 14px; color: var(--landing-muted); line-height: 1.5; }
 .admin-filters { display: flex; flex-wrap: wrap; gap: 14px; }
 .admin-filters label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--landing-muted); }
-.admin-filters input, .admin-filters select { font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--landing-line); border-radius: 8px; background: #fff; color: var(--landing-text); min-width: 220px; }
-.admin-table-wrap { overflow-x: auto; min-width: 0; max-width: 100%; background: #fff; border: 1px solid var(--landing-line); border-radius: 14px; }
+.admin-filters input, .admin-filters select { font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--landing-line); border-radius: 8px; background: var(--surface); color: var(--landing-text); min-width: 220px; }
+.admin-table-wrap { overflow-x: auto; min-width: 0; max-width: 100%; background: var(--surface); border: 1px solid var(--landing-line); border-radius: 14px; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
-.admin-table th { white-space: normal; vertical-align: bottom; min-width: 70px; text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--landing-muted); padding: 12px 14px; border-bottom: 1px solid var(--landing-line); background: #faf9f6; }
+.admin-table th { white-space: normal; vertical-align: bottom; min-width: 70px; text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--landing-muted); padding: 12px 14px; border-bottom: 1px solid var(--landing-line); background: var(--surface-alt); }
 .admin-table td { padding: 11px 12px; border-bottom: 1px solid var(--landing-line); }
 .admin-table tr:last-child td { border-bottom: none; }
 .admin-state { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--ok-soft); color: var(--ok); }
 .admin-state-off { background: var(--danger-soft); color: var(--danger); }
 .admin-btn { font: inherit; font-size: 13.5px; font-weight: 600; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--landing-navy); background: var(--landing-navy); color: #fff; cursor: pointer; }
 .admin-btn:hover:not(:disabled) { background: var(--landing-navy-hover); }
-.admin-btn-danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+.admin-btn-danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
 .admin-btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
 .admin-btn:disabled { opacity: 0.6; cursor: default; }
 .admin-muted { color: var(--landing-muted); font-size: 13px; }
@@ -1345,7 +1347,7 @@ h1 { margin: 0; font-size: 26px; }
   .admin-filters label { flex: 1 1 100%; }
 }
 /* Lekcja 11, Warsztat 2 (Standard): przełącznik okresu i podział tokenów */
-.admin-period { display: flex; gap: 6px; padding: 4px; background: #f4f3ef; border-radius: 12px; align-self: flex-start; }
+.admin-period { display: flex; gap: 6px; padding: 4px; background: var(--surface-alt); border-radius: 12px; align-self: flex-start; }
 .admin-split { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; color: var(--landing-text); }
 .admin-warn { display: block; margin-top: 4px; font-weight: 600; color: #8a4b00; }
 /* Lekcja 11, Warsztat 2 (Dla szybkich): koszt jednej rozmowy i najczęściej używane funkcje */
@@ -1353,7 +1355,7 @@ h1 { margin: 0; font-size: 26px; }
 .admin-extra { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; }
 .admin-bars { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .admin-bars li { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 14px; }
-.admin-bar-track { height: 12px; background: #f4f3ef; border-radius: 6px; overflow: hidden; }
+.admin-bar-track { height: 12px; background: var(--surface-alt); border-radius: 6px; overflow: hidden; }
 .admin-bar-fill { display: block; height: 100%; background: var(--landing-navy); border-radius: 6px; }
 .admin-bars li:first-child .admin-bar-fill { background: var(--accent); }
 .admin-bar-count { text-align: right; font-weight: 700; }
@@ -1362,3 +1364,189 @@ h1 { margin: 0; font-size: 26px; }
   .admin-bars li { grid-template-columns: minmax(0, 1fr) 44px; }
   .admin-bar-track { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ==========================================================================
+   Lekcja 11, Warsztat 3: WSPÓLNE ZASADY dla całej aplikacji (przegląd projektanta).
+   Jedna skala odstępów, jedna skala tekstu, jeden wygląd przycisków i pól – w stylu strony
+   powitalnej (PRODUKT.md, strona firmy): biel, granat, żółty akcent z logo.
+   Tryb ciemny: html[data-theme="dark"] (przełącznik w app/theme-toggle.tsx).
+   ========================================================================== */
+:root {
+  /* Skala odstępów */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  /* Skala tekstu */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  /* Przyciski i pola */
+  --radius-control: 10px;
+  --control-height: 44px;
+  --btn-primary-bg: var(--landing-navy);
+  --btn-primary-hover: var(--landing-navy-hover);
+  --btn-primary-ink: #ffffff;
+  --focus-ring: 0 0 0 3px rgba(240, 193, 67, 0.55);
+  /* Kolory bazowe ujednolicone ze stroną powitalną */
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-alt: #f4f3ef;
+  --ink: #2d3540;
+  --muted: #5b6573;
+  --border: #e6e3dc;
+  --link: #8a6100;
+  color-scheme: light;
+}
+
+/* Tryb ciemny – te same zmienne, inne wartości (kontrast tekstu ≥ 4,5:1) */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161b;
+  --surface: #1b2129;
+  --surface-alt: #232b35;
+  --ink: #e8ebef;
+  --muted: #a7b0bc;
+  --border: #333c47;
+  --link: #f0c143;
+  --accent-soft: #3a321c;
+  --accent-line: #6b5a26;
+  --accent-hover: #f5cf63;
+  --danger: #ff8a7a;
+  --danger-soft: #3a1f1f;
+  --danger-ink: #ffb4a8;
+  --danger-line: #7a3a35;
+  --ok: #7fd49a;
+  --ok-soft: #1d3326;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --landing-bg: #12161b;
+  --landing-text: #e8ebef;
+  --landing-muted: #a7b0bc;
+  --landing-line: #333c47;
+  --landing-navy: #3d5878;          /* granat jaśniejszy, żeby przyciski było widać na ciemnym tle */
+  --landing-navy-hover: #4b6a8f;
+}
+
+body { background: var(--bg); color: var(--ink); font-size: var(--text-base); }
+
+/* 1. Jeden rozmiar tytułów stron i podtytułów */
+.chat > h1, .history-page h1, .admin-page h1 { font-size: var(--text-2xl); font-weight: 700; letter-spacing: -0.01em; }
+.history-page > h1::after, .chat > h1::after {
+  content: ""; display: block; width: 64px; height: 4px; margin-top: var(--space-2); border-radius: 2px; background: var(--accent);
+}
+h2 { font-size: var(--text-lg); }
+
+/* 2. Jeden wygląd przycisku głównego (granat) i drugorzędnego (obramowanie) w całej aplikacji */
+.composer button, .auth-submit, .triage-form button[type="submit"], .missions-form button[type="submit"], .upload-form button[type="submit"],
+.profile-editor button[type="submit"] {
+  min-height: var(--control-height);
+  border-radius: var(--radius-control);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  border: 1px solid var(--btn-primary-bg);
+  font-weight: 600;
+}
+.composer button:hover:not(:disabled), .auth-submit:hover:not(:disabled), .triage-form button[type="submit"]:hover:not(:disabled),
+.missions-form button[type="submit"]:hover:not(:disabled), .upload-form button[type="submit"]:hover:not(:disabled),
+.profile-editor button[type="submit"]:hover:not(:disabled) { background: var(--btn-primary-hover); border-color: var(--btn-primary-hover); }
+.composer button.secondary { background: var(--surface); color: var(--ink); border-color: var(--border); }
+.composer button.secondary:hover:not(:disabled) { background: var(--surface-alt); border-color: var(--ink); }
+.composer button.stop { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+/* 3. Menu i przyciski nawigacji jak na stronie powitalnej (zaokrąglony prostokąt, granat przy najechaniu) */
+.logout { border-radius: var(--radius-control); border-color: var(--border); font-weight: 600; color: var(--ink); background: var(--surface); }
+.logout:hover:not(:disabled) { border-color: var(--btn-primary-bg); background: var(--surface-alt); }
+
+/* 4. Jeden wygląd pól tekstowych i jeden widoczny fokus */
+.composer input, .login input[type="email"], .login input[type="password"], .triage-form textarea, .triage-form input,
+.missions-form input, .missions-form textarea, .missions-form select, .upload-form input, .upload-form textarea, .profile-editor input,
+.profile-editor textarea, .admin-filters input, .admin-filters select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.composer input:focus, .login input:focus, .triage-form textarea:focus, .triage-form input:focus, .missions-form input:focus,
+.missions-form textarea:focus, .missions-form select:focus, .upload-form input:focus, .upload-form textarea:focus,
+.profile-editor input:focus, .profile-editor textarea:focus, .admin-filters input:focus, .admin-filters select:focus {
+  outline: none; border-color: var(--btn-primary-bg); box-shadow: var(--focus-ring);
+}
+
+/* 5. Dymek klienta w czacie granatowy – jak w rozmowie „Przykład” na stronie powitalnej */
+.message.user { background: var(--btn-primary-bg); color: var(--btn-primary-ink); }
+.message.user a { color: #fff; }
+
+/* 6. Zakładki logowania i przycisk Google spójne z resztą */
+.auth-tab { border-radius: var(--radius-control); border-color: var(--border); color: var(--ink); font-weight: 600; }
+.auth-tab.active { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-ink); }
+.auth-google { border-radius: var(--radius-control); border-color: var(--border); background: var(--surface); color: var(--ink); }
+.auth-google:hover { border-color: var(--btn-primary-bg); }
+.login { border-top-color: var(--accent); }
+.auth-info { color: var(--ok); }
+
+/* 7. Karty i ramki: jedna grubość linii, jeden promień */
+.messages, .composer, .login { border-color: var(--border); }
+
+/* 8. Komunikaty błędów i podpowiedzi – czytelne w obu motywach */
+.error { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-ink); }
+.hint { color: var(--muted); }
+
+/* 9. Telefon 360 px: nic nie wychodzi poza ekran */
+img, svg, video, canvas { max-width: 100%; }
+.chat { overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .chat { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .logout { padding: 6px 10px; font-size: 13px; }
+}
+
+/* 10. Tryb ciemny – elementy z jasnymi kolorami na sztywno */
+html[data-theme="dark"] .tool-label { color: var(--ink); }
+html[data-theme="dark"] .brand-logo { color: #111; }
+html[data-theme="dark"] .demo-bot { background: var(--surface-alt); }
+html[data-theme="dark"] .rolka-page { background: #0c0f13; }
+html[data-theme="dark"] .landing-bg { background: radial-gradient(50% 70% at 50% 0%, rgba(240, 193, 67, 0.12), transparent 75%); }
+html[data-theme="dark"] .admin-source code, html[data-theme="dark"] .admin-note code { background: var(--surface-alt); }
+html[data-theme="dark"] .admin-table th { background: var(--surface-alt); }
+html[data-theme="dark"] .admin-warn { color: #f5cf63; }
+html[data-theme="dark"] .compare-before { background: var(--surface-alt); }
+
+/* Przełącznik motywu – mała okrągła ikonka w prawym dolnym rogu, na każdej stronie */
+.theme-toggle {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50;
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow); cursor: pointer; font-size: 18px; line-height: 1;
+}
+.theme-toggle:hover { border-color: var(--btn-primary-bg); }
+.theme-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Na wąskim ekranie przycisk w prawym górnym rogu (dół zajmuje pole wiadomości) */
+@media (max-width: 820px) {
+  .theme-toggle { top: 10px; bottom: auto; right: 10px; width: 36px; height: 36px; font-size: 16px; }
+  .landing-nav, .admin-top { padding-right: 56px; }
+  .chat > .toolbar { padding-right: 44px; }
+}
+/* Tryb ciemny: tekst w kolorze granatu byłby nieczytelny na ciemnym tle */
+html[data-theme="dark"] .landing-link, html[data-theme="dark"] .admin-back, html[data-theme="dark"] .compare-after .compare-label,
+html[data-theme="dark"] .landing-footer a { color: var(--ink); }
+html[data-theme="dark"] .admin-value { color: var(--accent); }
+html[data-theme="dark"] .landing-link, html[data-theme="dark"] .admin-back { background: var(--surface); border-color: var(--border); }
+/* Menu czatu (prawa kolumna): białe przyciski z ramką jak na stronie powitalnej, granat przy najechaniu */
+@media (min-width: 0px) {
+  .toolbar .logout:not(.logout-text):not(.logout-new):not(.logout-exit) {
+    background: var(--surface); border: 1px solid var(--border) !important; border-radius: var(--radius-control); color: var(--ink); font-weight: 600;
+  }
+  .toolbar .logout:not(.logout-text):not(.logout-new):not(.logout-exit):hover:not(:disabled) {
+    background: var(--surface-alt); border-color: var(--btn-primary-bg) !important;
+  }
+}
+/* Przełącznik motywu w prawym górnym rogu na każdym ekranie (decyzja właścicielki) – mały, jasny; obok zostawiamy miejsce */
+.theme-toggle { top: 14px; right: 14px; bottom: auto; width: 40px; height: 40px; font-size: 18px; }
+.landing-nav, .admin-top { padding-right: 72px; }
+.chat > .toolbar { padding-right: 60px; }
+.rolka-page .theme-toggle, .rolka ~ .theme-toggle { display: none; }
