@@ -1,4 +1,5 @@
 // Lekcja 10, Warsztat 3 (Standard): sprawdzenie dostępu do panelu bezpieczeństwa na DZIAŁAJĄCYM serwerze.
+// Lekcja 11, Warsztat 2 (Standard): także /admin/dashboard (7 i 30 dni) i /admin/users – strona i dane.
 // 1) Bez logowania: /admin/security → przekierowanie na /login.
 // 2) Tymczasowe ZWYKŁE konto (spoza ADMIN_EMAILS): /admin/security → „Brak dostępu”, bez danych panelu.
 // 3) Dane panelu (tabele api_usage i security_events) kluczem publicznym – bez logowania i jako zwykłe konto – 0 wierszy.
@@ -18,6 +19,10 @@ if (!SB_URL || !SB_KEY || !SB_SECRET) {
   process.exit(1);
 }
 
+// Strony panelu i znaki, po których poznać dane (kafelki, wykresy, tabela kont, logi, top, alerty).
+const PANEL_PAGES = ["/admin/security", "/admin/dashboard", "/admin/dashboard?okres=30", "/admin/users"];
+const DATA_MARKERS = ["Top użytkowników", "Logi –", "Przekroczone limity", "admin-value", "admin-chart", "admin-table", "Wszystkich kont", "Zablokowane próby"];
+
 let ok = 0, bad = 0;
 const check = (name, cond, extra = "") => { if (cond) { ok++; console.log(`✅ ${name}`); } else { bad++; console.log(`❌ NIE: ${name} ${extra}`); } };
 
@@ -30,9 +35,11 @@ try {
 
 // 1. Bez logowania
 {
-  const r = await fetch(`${BASE}/admin/security`, { redirect: "manual" });
-  const location = r.headers.get("location") ?? "";
-  check("Bez logowania: /admin/security → przekierowanie na /login", r.status >= 300 && r.status < 400 && location.includes("/login"), `${r.status} ${location}`);
+  for (const page of PANEL_PAGES) {
+    const r = await fetch(`${BASE}${page}`, { redirect: "manual" });
+    const location = r.headers.get("location") ?? "";
+    check(`Bez logowania: ${page} → przekierowanie na /login`, r.status >= 300 && r.status < 400 && location.includes("/login"), `${r.status} ${location}`);
+  }
   const anon = createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
   for (const table of ["api_usage", "security_events"]) {
     const { data, error } = await anon.from(table).select("*").limit(5);
@@ -56,10 +63,12 @@ try {
   if (error || !data.session) throw new Error(`Nie udało się założyć konta testowego: ${error?.code ?? "brak sesji"}`);
   userId = data.user.id;
   const cookie = [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
-  const r = await fetch(`${BASE}/admin/security`, { redirect: "manual", headers: { cookie } });
-  const html = await r.text();
-  check("Zwykłe konto: /admin/security → „Brak dostępu”", r.status === 200 && html.includes("Brak dostępu"), String(r.status));
-  check("Zwykłe konto: na stronie NIE ma danych panelu (logi, top, alerty)", !html.includes("Top użytkowników") && !html.includes("Logi –") && !html.includes("Przekroczone limity"));
+  for (const page of PANEL_PAGES) {
+    const r = await fetch(`${BASE}${page}`, { redirect: "manual", headers: { cookie } });
+    const html = await r.text();
+    check(`Zwykłe konto: ${page} → „Brak dostępu”`, r.status === 200 && html.includes("Brak dostępu"), String(r.status));
+    check(`Zwykłe konto: ${page} – na stronie NIE ma danych panelu`, !DATA_MARKERS.some((m) => html.includes(m)), DATA_MARKERS.filter((m) => html.includes(m)).join(", "));
+  }
   for (const table of ["api_usage", "security_events"]) {
     const { data, error } = await browser.from(table).select("*").limit(5);
     check(`Zwykłe konto, klucz publiczny: ${table} – 0 wierszy`, (data ?? []).length === 0, error ? `(błąd: ${error.code})` : `(${(data ?? []).length} wierszy)`);

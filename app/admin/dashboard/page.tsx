@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import AdminNav from "../admin-nav";
 import { adminForPage } from "../admin-access";
 import { loadAdminDashboard } from "../../../lib/supabase";
@@ -11,7 +12,10 @@ import Charts from "./charts";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Amber – panel: dashboard" };
 
-export default async function AdminDashboardPage() {
+// Standard: okres 7 albo 30 dni (?okres=30). Inna wartość → 7.
+const PERIODS = [7, 30] as const;
+
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ okres?: string | string[] }> }) {
   const { admin } = await adminForPage("/admin/dashboard");
   if (!admin) {
     return (
@@ -23,18 +27,29 @@ export default async function AdminDashboardPage() {
     );
   }
 
+  const raw = (await searchParams).okres;
+  const days = PERIODS.find((p) => String(p) === (Array.isArray(raw) ? raw[0] : raw)) ?? PANEL_DAYS;
+
   let metrics: PanelMetrics | null = null;
   try {
-    metrics = await loadAdminDashboard();
+    metrics = await loadAdminDashboard(new Date(), days);
   } catch (error) {
     console.error(`[Amber] /admin/dashboard – błąd bazy: ${(error instanceof Error ? error.message : String(error)).slice(0, 300)}`);
   }
 
-  const period = `ostatnie ${PANEL_DAYS} dni, z dziś (czas polski)`;
+  const period = `ostatnie ${days} dni, z dziś (czas polski)`;
   return (
     <main className="admin-page">
       <AdminNav current="/admin/dashboard" />
       <h1>Dashboard</h1>
+      {/* Standard: przełącznik okresu – kafelki i wykresy zmieniają się razem */}
+      <nav className="admin-period" aria-label="Okres">
+        {PERIODS.map((p) => (
+          <Link key={p} href={p === PANEL_DAYS ? "/admin/dashboard" : `/admin/dashboard?okres=${p}`} className="admin-tab" aria-current={p === days ? "page" : undefined}>
+            {p} dni
+          </Link>
+        ))}
+      </nav>
       {!metrics ? (
         <p className="error" role="alert">Nie udało się wczytać danych panelu. Odśwież stronę za chwilę.</p>
       ) : (
@@ -56,8 +71,12 @@ export default async function AdminDashboardPage() {
             <section className="admin-tile">
               <h2>Tokeny</h2>
               <p className="admin-value">{formatNumber(metrics.tokens)}</p>
+              <p className="admin-split">
+                <span>wejściowe: {formatNumber(metrics.inputTokens)}</span>
+                <span>wyjściowe: {formatNumber(metrics.outputTokens)}</span>
+              </p>
               <p className="admin-source">
-                Wejściowe + wyjściowe – tabela <code>api_usage</code>, {period}. Wywołań: {formatNumber(metrics.calls)}.
+                Kolumny input_tokens i output_tokens – tabela <code>api_usage</code>, {period}. Wywołań: {formatNumber(metrics.calls)}.
               </p>
             </section>
             <section className="admin-tile">
@@ -66,7 +85,9 @@ export default async function AdminDashboardPage() {
               <p className="admin-source">
                 <strong>Szacunek</strong> z tokenów (<code>api_usage</code>) i cen modeli z <code>lib/amber-model-prices.ts</code> (ceny
                 OpenRouter z {MODEL_PRICES_CHECKED}), {period}.
-                {metrics.unknownCostCalls > 0 && <> Bez ceny (np. obrazy): {formatNumber(metrics.unknownCostCalls)} wywołań – nie są w sumie.</>}
+                {metrics.unknownCostCalls > 0 && (
+                  <strong className="admin-warn"> Koszt nieznany dla {formatNumber(metrics.unknownCostCalls)} z {formatNumber(metrics.calls)} wywołań (model bez ceny, np. obrazy) – nie są w sumie.</strong>
+                )}
               </p>
             </section>
           </div>

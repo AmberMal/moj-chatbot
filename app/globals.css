@@ -1344,3 +1344,7 @@ h1 { margin: 0; font-size: 26px; }
   .admin-filters input, .admin-filters select { min-width: 0; width: 100%; }
   .admin-filters label { flex: 1 1 100%; }
 }
+/* Lekcja 11, Warsztat 2 (Standard): przełącznik okresu i podział tokenów */
+.admin-period { display: flex; gap: 6px; padding: 4px; background: #f4f3ef; border-radius: 12px; align-self: flex-start; }
+.admin-split { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; color: var(--landing-text); }
+.admin-warn { display: block; margin-top: 4px; font-weight: 600; color: #8a4b00; }

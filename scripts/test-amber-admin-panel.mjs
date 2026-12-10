@@ -47,6 +47,22 @@ const onlyImages = buildMetrics({ usage: [usage[2]], conversations: [], totalAcc
 check("Same wywołania bez ceny → koszt „brak danych”, nie zero", onlyImages.cost === null && formatCost(onlyImages.cost) === "brak danych");
 check("Brak wywołań → koszt 0", buildMetrics({ usage: [], conversations: [], totalAccounts: 0 }, NOW, estimateCost).cost === 0);
 
+console.log("\n=== 2b. Standard: 7 / 30 dni i podział tokenów ===");
+{
+  const m30 = buildMetrics({ usage, conversations, totalAccounts: 4 }, NOW, estimateCost, 30);
+  check("30 dni: 30 punktów na wykresie, od 11.11 do dziś", m30.series.length === 30 && m30.days[0] === "2026-11-11" && m30.days[29] === "2026-12-10", m30.days[0]);
+  check("30 dni ≥ 7 dni dla każdej liczby (nigdy nie maleje)", m30.activeUsers >= m.activeUsers && m30.conversations >= m.conversations && m30.tokens >= m.tokens && m30.cost >= m.cost && m30.calls >= m.calls);
+  check("30 dni obejmuje wiersz z 20.11 (u9), a 1.11 już nie", m30.activeUsers === 4 && m30.conversations === 2, `${m30.activeUsers} ${m30.conversations}`);
+  check("Podział tokenów: wejściowe + wyjściowe = razem (też dzień po dniu)", m30.inputTokens + m30.outputTokens === m30.tokens && m30.series.every((p) => p.inputTokens + p.outputTokens === p.tokens));
+  const page = read("app/admin/dashboard/page.tsx");
+  check("Strona: przełącznik 7 / 30 dni, dowolna inna wartość → 7, ten sam okres dla kafelków i wykresów",
+    page.includes("const PERIODS = [7, 30] as const;") && page.includes("loadAdminDashboard(new Date(), days)") && page.includes("?? PANEL_DAYS") && page.includes("<Charts series={metrics.series} />"));
+  check("Kafelek tokenów: wejściowe i wyjściowe; wykres: dwa kolory w jednym słupku", page.includes("wejściowe: {formatNumber(metrics.inputTokens)}") && /stackId="t"[\s\S]*stackId="t"/.test(read("app/admin/dashboard/charts.tsx")));
+  check("Koszt: przy kafelku liczba wywołań bez ceny", page.includes("Koszt nieznany dla {formatNumber(metrics.unknownCostCalls)} z {formatNumber(metrics.calls)} wywołań"));
+  const script = read("scripts/check-admin-access.mjs");
+  check("Skrypt dostępu: /admin/dashboard (7 i 30 dni) i /admin/users – bez logowania i zwykłe konto", ["/admin/dashboard", "/admin/dashboard?okres=30", "/admin/users"].every((p) => script.includes(`"${p}"`)));
+}
+
 console.log("\n=== 3. Użytkownicy i blokada ===");
 const users = [
   { id: "u1", email: "admin@x.pl", created_at: "2026-11-01T10:00:00Z", last_sign_in_at: "2026-12-10T08:00:00Z", banned_until: null },
@@ -94,7 +110,7 @@ check("Strony panelu: najpierw zalogowana osoba, potem ADMIN_EMAILS (+ ślad „
 for (const page of ["app/admin/dashboard/page.tsx", "app/admin/users/page.tsx"]) {
   const src = read(page);
   check(`${page}: sprawdzenie dostępu PRZED odczytem danych, „Brak dostępu” dla spoza listy, dynamiczna`,
-    src.indexOf("adminForPage(") > -1 && src.indexOf("adminForPage(") < src.search(/loadAdmin(Dashboard|Users)\(\)/) && src.includes("Brak dostępu") && src.includes('export const dynamic = "force-dynamic"'));
+    src.indexOf("adminForPage(") > -1 && src.indexOf("adminForPage(") < src.search(/await loadAdmin(Dashboard|Users)\(/) && src.includes("Brak dostępu") && src.includes('export const dynamic = "force-dynamic"'));
 }
 const action = read("app/admin/users/actions.ts");
 check("Akcja blokady: „use server”, zalogowana osoba i ADMIN_EMAILS przy KAŻDYM wywołaniu, przed setUserBlocked",
