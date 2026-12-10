@@ -9,7 +9,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const has = (p) => existsSync(new URL(`../${p}`, import.meta.url));
 
 console.log("\n=== 1. Cztery elementy ===");
-check("Favicon: app/icon.tsx (ImageResponse), bez domyślnego favicon.ico", has("app/icon.tsx") && read("app/icon.tsx").includes("ImageResponse") && !has("app/favicon.ico"));
+check("Favicon: app/icon.tsx (ImageResponse) + własny app/favicon.ico (Safari szuka /favicon.ico)", has("app/icon.tsx") && read("app/icon.tsx").includes("ImageResponse") && has("app/favicon.ico") && readFileSync(new URL("../app/favicon.ico", import.meta.url)).subarray(0, 4).equals(Buffer.from([0, 0, 1, 0])));
 check("Ikona iPhone: app/apple-icon.tsx 180×180", read("app/apple-icon.tsx").includes("width: 180, height: 180"));
 const og = read("app/opengraph-image.tsx");
 check("Podgląd linku: app/opengraph-image.tsx 1200×630 z nazwą i hasłem, alt", og.includes("width: 1200, height: 630") && og.includes("PRODUCT_SLOGAN") && og.includes("export const alt"));
