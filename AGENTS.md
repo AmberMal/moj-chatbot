@@ -16,6 +16,11 @@
 ## Świadome wyjątki (lekcja 10)
 3. **Tabela api_usage (licznik zapytań) korzysta z klucza secret** (lib/supabase.ts → rateLimitFor, logika: lib/amber-rate-limit.ts). Tabela ma RLS bez polityk, więc nikt nie może sam skasować ani zmienić swojego licznika. Serwer czyta ją i zapisuje tylko PO sprawdzeniu zalogowanej osoby i tylko dla jej user_id. Limit: RATE_LIMIT_PER_HOUR (domyślnie 50) na godzinę, wspólny dla czatu, analizy, obrazu, misji, triage, dodawania dokumentów i Dashboardu; sprawdzany zaraz po sesji, przed walidacją. Licznika nie da się odczytać → odmowa (nie przepuszczamy bez limitu). Cron i webhook – bez tego limitu (chroni je sekret).
 
+## Świadome wyjątki (lekcja 11)
+4. **Panel administratora (/admin/dashboard, /admin/users) czyta dane wszystkich kont kluczem secret** (lib/supabase.ts → loadAdminDashboard, loadAdminUsers, setUserBlocked; liczenie: lib/amber-admin-panel.ts). Najpierw zalogowana osoba, potem ADMIN_EMAILS na serwerze (app/admin/admin-access.ts, w akcji: app/admin/users/actions.ts) – dopiero wtedy odczyt. Z `conversations` tylko `user_id` i `created_at` (liczby rozmów) – nigdy tytuły ani treść wiadomości. Lista kont i blokada przez funkcje administracyjne Supabase Auth (tylko serwer). Bez usuwania kont i bez podglądu cudzych rozmów.
+   - **Blokada konta** = blokada wbudowana w Supabase Auth (`ban_duration`). Działa od razu: `checkRateLimit` sprawdza ją przed licznikiem (403). Nie można zablokować siebie ani adresu z ADMIN_EMAILS. Każda blokada i odblokowanie → `security_events` (kto, kogo, kiedy).
+   - **Koszt** nie jest zapisywany – panel pokazuje szacunek z tokenów i cen w lib/amber-model-prices.ts (jedno miejsce); model bez ceny → „brak danych”, nie zero.
+
 ## Walidacja wejścia (lekcja 10)
 - Lista zwrotów manipulacji i poleceń dla asystenta AI jest w JEDNYM pliku: lib/amber-blocked-phrases.ts. Wiadomość czatu, tekst analizy i dokument z takim zwrotem są odrzucane przed modelem (uprzejmy komunikat po polsku); odrzucone wcześniejsze wiadomości z historii nie trafiają do modelu.
 - Dokumenty do bazy wiedzy dodaje tylko administrator (ADMIN_EMAILS) – sprawdzane na serwerze w /api/upload i na stronie /upload.

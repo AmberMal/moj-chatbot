@@ -1285,3 +1285,62 @@ h1 { margin: 0; font-size: 26px; }
   .rolka-slide { animation-name: rolka-fade-in, rolka-fade-out; }
   .rolka-final, .rolka-item { animation-name: rolka-fade-in; }
 }
+
+/* ==========================================================================
+   Lekcja 11, Warsztat 2: panel administratora (/admin/dashboard, /admin/users, /admin/security).
+   Styl jak strona powitalna (PRODUKT.md): biel, granat, żółty akcent. Na telefonie tabele przewijają się w poziomie.
+   ========================================================================== */
+.admin-page { max-width: 1120px; margin: 0 auto; padding: 20px 20px 48px; display: flex; flex-direction: column; gap: 18px; color: var(--landing-text); }
+.admin-page h1 { margin: 4px 0 0; font-size: 28px; font-weight: 700; }
+.admin-page h1::after { content: ""; display: block; width: 64px; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--accent); }
+.admin-header { display: flex; flex-direction: column; gap: 14px; }
+.admin-top { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.admin-page .admin-logo { font-size: 26px; padding: 8px 14px 0 16px; }
+.admin-badge { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--landing-muted); }
+.admin-back { margin-left: auto; color: var(--landing-navy); font-weight: 600; text-decoration: none; padding: 8px 14px; border: 1px solid var(--landing-line); border-radius: 8px; background: #fff; }
+.admin-back:hover { border-color: var(--landing-navy); }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: #f4f3ef; border-radius: 12px; align-self: flex-start; }
+.admin-tab { padding: 8px 16px; border-radius: 8px; color: var(--landing-text); text-decoration: none; font-weight: 600; font-size: 15px; }
+.admin-tab:hover { background: #fff; }
+.admin-tab[aria-current="page"] { background: var(--landing-navy); color: #fff; }
+.admin-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.admin-tile { background: #fff; border: 1px solid var(--landing-line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.admin-tile h2 { margin: 0; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--landing-muted); }
+.admin-value { margin: 0; font-size: 30px; font-weight: 700; color: var(--landing-navy); }
+.admin-source { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--landing-muted); }
+.admin-source code, .admin-note code { font-size: 12px; background: #f4f3ef; padding: 1px 5px; border-radius: 4px; }
+.admin-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.admin-chart { margin: 0; background: #fff; border: 1px solid var(--landing-line); border-radius: 14px; padding: 14px 14px 8px; }
+.admin-chart figcaption { font-weight: 700; font-size: 15px; margin: 2px 4px 8px; }
+.admin-chart-box { height: 220px; }
+.admin-note { margin: 0; font-size: 14px; color: var(--landing-muted); line-height: 1.5; }
+.admin-filters { display: flex; flex-wrap: wrap; gap: 14px; }
+.admin-filters label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--landing-muted); }
+.admin-filters input, .admin-filters select { font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--landing-line); border-radius: 8px; background: #fff; color: var(--landing-text); min-width: 220px; }
+.admin-table-wrap { overflow-x: auto; min-width: 0; max-width: 100%; background: #fff; border: 1px solid var(--landing-line); border-radius: 14px; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+.admin-table th { white-space: normal; vertical-align: bottom; min-width: 70px; text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--landing-muted); padding: 12px 14px; border-bottom: 1px solid var(--landing-line); background: #faf9f6; }
+.admin-table td { padding: 11px 12px; border-bottom: 1px solid var(--landing-line); }
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-state { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--ok-soft); color: var(--ok); }
+.admin-state-off { background: var(--danger-soft); color: var(--danger); }
+.admin-btn { font: inherit; font-size: 13.5px; font-weight: 600; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--landing-navy); background: var(--landing-navy); color: #fff; cursor: pointer; }
+.admin-btn:hover:not(:disabled) { background: var(--landing-navy-hover); }
+.admin-btn-danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+.admin-btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
+.admin-btn:disabled { opacity: 0.6; cursor: default; }
+.admin-muted { color: var(--landing-muted); font-size: 13px; }
+.admin-ok { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--ok-soft); color: var(--ok); }
+/* Istniejąca strona /admin/security w nowym menu – tabele też przewijają się w poziomie */
+.admin-page.security-page .security-table { display: block; overflow-x: auto; }
+@media (max-width: 900px) {
+  .admin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .admin-page { padding: 14px 14px 40px; }
+  .admin-tiles { grid-template-columns: minmax(0, 1fr); }
+  .admin-back { margin-left: 0; }
+  .admin-filters input, .admin-filters select { min-width: 0; width: 100%; }
+  .admin-filters label { flex: 1 1 100%; }
+}

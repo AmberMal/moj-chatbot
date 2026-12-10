@@ -37,7 +37,8 @@ console.log("\n=== 2. Strona i dostęp ===");
   check("Trzy części: alerty, top użytkowników, logi (50)", /Alerty/.test(page) && /Top użytkowników/.test(page) && /Logi/.test(page) && SECURITY_LOG_LIMIT === 50);
   const sb = read("lib/supabase.ts");
   check("Dane: klucz secret, logi 50, alerty i tokeny od północy czasu polskiego", /export async function loadSecurityDashboard[^]*getSupabase\(\)[^]*warsawDay\(now\)\.start[^]*\.limit\(SECURITY_LOG_LIMIT\)/.test(sb));
-  check("Link „Bezpieczeństwo” w menu tylko dla administratora", /\{isAdmin && \(\s*<Link href="\/admin\/security"/.test(read("app/chat.tsx")));
+  // Lekcja 11: link „Panel” (wspólne menu: Dashboard, Użytkownicy, Bezpieczeństwo) zamiast „Bezpieczeństwo”.
+  check("Link „Panel” w menu tylko dla administratora", /\{isAdmin && \(\s*<Link href="\/admin\/dashboard"/.test(read("app/chat.tsx")) && read("app/admin/admin-nav.tsx").includes('"/admin/security"'));
   check("AGENTS.md: zasady api_usage, security_events i panelu", /security_events/.test(read("AGENTS.md")) && /\/admin\/security/.test(read("AGENTS.md")));
   check(".env.example: DAILY_TOKEN_LIMIT (bez wartości)", /^DAILY_TOKEN_LIMIT=$/m.test(read(".env.example")));
 }

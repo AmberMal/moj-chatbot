@@ -24,9 +24,11 @@ export type UsageRecorder = { add(usage: TokenUsage): Promise<void> };
 
 export type RateLimitDecision =
   | { ok: true; used: number; limit: number; usage?: UsageRecorder }
-  | { ok: false; status: 429 | 503; message: string; retryMinutes?: number; kind?: "godzinowy" | "dzienny" };
+  | { ok: false; status: 403 | 429 | 503; message: string; retryMinutes?: number; kind?: "godzinowy" | "dzienny" | "konto zablokowane" };
 
 export const RATE_LIMIT_MESSAGES = {
+  // Lekcja 11, Warsztat 2: konto zablokowane przez administratora (/admin/users).
+  blocked: "To konto jest zablokowane. Skontaktuj się z Amber Security Systems Ltd.",
   tooMany: (limit: number, minutes: number) =>
     `Osiągnięto limit ${limit} zapytań na godzinę. Spróbuj ponownie za ${minutes} ${minutesWord(minutes)}.`,
   unavailable: "Nie mogę teraz sprawdzić limitu zapytań, więc nie wykonam tego zadania. Spróbuj ponownie za chwilę.",
@@ -126,7 +128,15 @@ export function createSupabaseUsageDb(client: SupabaseClient): UsageDb {
 export async function checkRateLimit(
   user: RateLimitUser | null,
   endpoint: RateLimitEndpoint,
-  options: { db: UsageDb | null; limit?: number; dailyTokenLimit?: number; now?: Date; model?: string | null },
+  options: {
+    db: UsageDb | null;
+    limit?: number;
+    dailyTokenLimit?: number;
+    now?: Date;
+    model?: string | null;
+    // Lekcja 11, Warsztat 2: blokada konta działa od razu – sprawdzana tu, przed licznikiem. Błąd sprawdzenia → odmowa.
+    isBlocked?: (userId: string) => Promise<boolean>;
+  },
 ): Promise<RateLimitDecision> {
   const unavailable = { ok: false, status: 503, message: RATE_LIMIT_MESSAGES.unavailable } as const;
   // Bez zalogowanej osoby nie ma czego liczyć – endpoint i tak zwraca wcześniej 401. Na wszelki wypadek: odmowa.
@@ -140,6 +150,10 @@ export async function checkRateLimit(
   const limit = options.limit ?? readRateLimit();
   const now = options.now ?? new Date();
   try {
+    if (options.isBlocked && (await options.isBlocked(user.id))) {
+      console.warn(`[Amber] konto zablokowane: odmowa (${endpoint}).`);
+      return { ok: false, status: 403, message: RATE_LIMIT_MESSAGES.blocked, kind: "konto zablokowane" };
+    }
     const { count, oldest } = await db.countSince(user.id, new Date(now.getTime() - RATE_LIMIT_WINDOW_MS));
     if (count >= limit) {
       const freeAt = oldest ? oldest.getTime() + RATE_LIMIT_WINDOW_MS : now.getTime() + RATE_LIMIT_WINDOW_MS;

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AdminNav from "../admin-nav";
 import { redirect } from "next/navigation";
 import { getCurrentUser, isAdminEmail } from "../../../lib/auth";
 import { loginUrl } from "../../../lib/amber-auth-redirect";
@@ -24,18 +24,13 @@ export default async function SecurityPage() {
   const user = await getCurrentUser();
   if (!user) redirect(loginUrl("/admin/security"));
 
-  const back = (
-    <div className="toolbar">
-      <Link href="/" className="logout logout-text">
-        ← Wróć do czatu
-      </Link>
-    </div>
-  );
+  // Lekcja 11, Warsztat 2: wspólne menu panelu (Dashboard, Użytkownicy, Bezpieczeństwo).
+  const back = <AdminNav current="/admin/security" />;
 
   if (!isAdminEmail(user.email)) {
     await logSecurityEvent(user, "brak dostępu", "panel /admin/security bez uprawnień administratora");
     return (
-      <main className="chat history-page security-page">
+      <main className="admin-page security-page">
         {back}
         <h1>Bezpieczeństwo</h1>
         <p className="error" role="alert">
@@ -65,7 +60,7 @@ export default async function SecurityPage() {
   const info = dayInfo(day.start, day.msToMidnight);
 
   return (
-    <main className="chat history-page security-page">
+    <main className="admin-page security-page">
       {back}
       <h1>Bezpieczeństwo</h1>
       <p className="briefings-note">Godziny w czasie polskim. Bez treści rozmów.</p>

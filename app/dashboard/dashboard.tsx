@@ -118,7 +118,7 @@ export default function Dashboard() {
       });
       const body = await response.json().catch(() => null);
       // Lekcja 10: limit zapytań (429/503) – karty są, a komunikat stoi w miejscu podsumowania (komunikatLimitu).
-      const limited = (response.status === 429 || response.status === 503) && typeof body?.komunikatLimitu === "string";
+      const limited = (response.status === 403 || response.status === 429 || response.status === 503) && typeof body?.komunikatLimitu === "string";
       if ((!response.ok && !limited) || !isValidResult(body)) {
         // Bez danych zastępczych: poprzednie karty nie zostają na ekranie.
         setResult(null);

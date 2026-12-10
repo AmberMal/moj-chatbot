@@ -486,11 +486,12 @@ export default function Chat({
             Baza wiedzy
           </Link>
         )}
-        {/* Lekcja 10, Warsztat 3: panel bezpieczeństwa – tylko dla administratora (sprawdzane na serwerze w app/page.tsx). */}
+        {/* Lekcja 10/11: panel administratora (Dashboard, Użytkownicy, Bezpieczeństwo) – link tylko dla administratora.
+            Sam link nic nie odblokowuje: każda strona panelu sprawdza ADMIN_EMAILS na serwerze. */}
         {isAdmin && (
-          <Link href="/admin/security" className="logout">
+          <Link href="/admin/dashboard" className="logout">
             <span className="nav-icon" aria-hidden="true">🛡️</span>
-            Bezpieczeństwo
+            Panel
           </Link>
         )}
         {/* Lekcja 4, Warsztat 3: link do Dashboardu podróży */}

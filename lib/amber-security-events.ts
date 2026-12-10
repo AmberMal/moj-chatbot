@@ -11,9 +11,14 @@ export const SECURITY_EVENT_KINDS = [
   "limit godzinowy",
   "limit dzienny",
   "brak dostępu",
+  // Lekcja 11, Warsztat 2: próba zablokowanego konta oraz blokady/odblokowania nadane w /admin/users (kto – user_email, kogo – reason, kiedy – created_at).
+  "konto zablokowane",
+  "blokada konta",
+  "odblokowanie konta",
 ] as const;
 export type SecurityEventKind = (typeof SECURITY_EVENT_KINDS)[number];
-export const LIMIT_EVENT_KINDS: readonly SecurityEventKind[] = ["limit godzinowy", "limit dzienny"];
+// Najwyżej jeden wpis na 10 minut na osobę i rodzaj (limity i próby zablokowanego konta – żeby nie zalać logu).
+export const LIMIT_EVENT_KINDS: readonly SecurityEventKind[] = ["limit godzinowy", "limit dzienny", "konto zablokowane"];
 export const LIMIT_EVENT_INTERVAL_MS = 10 * 60 * 1000;
 export const MAX_REASON_CHARS = 200;
 

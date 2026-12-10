@@ -21,7 +21,8 @@
     "ai": "^7.0.159",
     "next": "^16.4.6",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@types/node": "^22",

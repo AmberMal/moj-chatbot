@@ -21,7 +21,7 @@ function fakeEvents() {
 const A = { id: "konto-a", email: "a@example.com" };
 
 console.log("\n=== 1. Rodzaje i zapis ===");
-check("Rodzaje: odrzucone wejście, odrzucony dokument, zatrzymana odpowiedź, limit godzinowy, limit dzienny, brak dostępu", JSON.stringify(SECURITY_EVENT_KINDS) === JSON.stringify(["odrzucone wejście", "odrzucony dokument", "zatrzymana odpowiedź", "limit godzinowy", "limit dzienny", "brak dostępu"]));
+check("Rodzaje: odrzucone wejście, odrzucony dokument, zatrzymana odpowiedź, limit godzinowy, limit dzienny, brak dostępu (+ lekcja 11: konto zablokowane, blokada konta, odblokowanie konta)", JSON.stringify(SECURITY_EVENT_KINDS) === JSON.stringify(["odrzucone wejście", "odrzucony dokument", "zatrzymana odpowiedź", "limit godzinowy", "limit dzienny", "brak dostępu", "konto zablokowane", "blokada konta", "odblokowanie konta"]));
 {
   const db = fakeEvents();
   await recordSecurityEvent(db, A, "odrzucone wejście", "czat: zwrot z listy manipulacji");

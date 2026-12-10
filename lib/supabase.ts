@@ -30,6 +30,26 @@ import {
 } from "./amber-rate-limit";
 import { SECURITY_LOG_LIMIT, type EventRow, type UsageRow } from "./amber-security-dashboard";
 import { createSupabaseServerClient } from "./supabase-auth/server";
+import { isAdminEmail } from "./auth";
+import { estimateCost } from "./amber-model-prices";
+import {
+  PANEL_DAYS,
+  blockDecision,
+  buildMetrics,
+  buildUserRows,
+  isBanned,
+  isUuid,
+  periodStart,
+  type AuthUserRow,
+  type ConversationRow,
+  type EventRow as AdminEventRow,
+  type PanelMetrics,
+  type UsageRow as AdminUsageRow,
+  type UserRow,
+} from "./amber-admin-panel";
+
+// Blokada „na stałe” (ok. 100 lat) – zdejmuje ją dopiero „Odblokuj”.
+const BAN_DURATION = "876000h";
 
 let cached: SupabaseClient | null = null;
 
@@ -133,10 +153,15 @@ export function rateLimitFor(endpoint: RateLimitEndpoint) {
   return async (session: unknown): Promise<RateLimitDecision> => {
     const client = getSupabase();
     const user = rateLimitUserFrom(session);
-    const decision = await checkRateLimit(user, endpoint, { db: client ? createSupabaseUsageDb(client) : null });
+    const decision = await checkRateLimit(user, endpoint, {
+      db: client ? createSupabaseUsageDb(client) : null,
+      // Lekcja 11, Warsztat 2: blokada konta z /admin/users działa od razu (bez czekania na wygaśnięcie sesji).
+      isBlocked: client ? (userId) => isUserBlocked(client, userId) : undefined,
+    });
     // Lekcja 10, Warsztat 3: przekroczenie limitu → security_events (najwyżej raz na 10 min na osobę i rodzaj limitu).
     if (!decision.ok && decision.kind) {
-      await logSecurityEvent(session, decision.kind === "dzienny" ? "limit dzienny" : "limit godzinowy", `${endpoint}`);
+      const kind = decision.kind === "konto zablokowane" ? "konto zablokowane" : decision.kind === "dzienny" ? "limit dzienny" : "limit godzinowy";
+      await logSecurityEvent(session, kind, `${endpoint}`);
     }
     return decision;
   };
@@ -170,6 +195,107 @@ export async function loadSecurityDashboard(now: Date = new Date()): Promise<{
     todayEvents: (todayEvents.data ?? []) as EventRow[],
     todayUsage: (todayUsage.data ?? []) as UsageRow[],
   };
+}
+
+// ===== Lekcja 11, Warsztat 2: panel administratora (/admin/dashboard, /admin/users) =====
+// Świadomy wyjątek 4 (AGENTS.md): klucz secret, wyłącznie PO sprawdzeniu ADMIN_EMAILS na serwerze (lib/admin-access.ts).
+// Z conversations czytamy TYLKO user_id i created_at (liczby rozmów) – nigdy tytułów ani treści wiadomości.
+const PANEL_ROW_LIMIT = 50_000;
+
+// Czy konto jest zablokowane w Supabase Auth (banned_until w przyszłości). Błąd → wyjątek (limit odmówi – bez przepuszczania).
+async function isUserBlocked(client: SupabaseClient, userId: string): Promise<boolean> {
+  const { data, error } = await client.auth.admin.getUserById(userId);
+  if (error) throw new Error(`blokada konta (odczyt): ${error.message}`);
+  return isBanned(data.user?.banned_until ?? null, new Date());
+}
+
+// Wszystkie konta z Supabase Auth (strona po stronie).
+async function listAllAuthUsers(client: SupabaseClient): Promise<AuthUserRow[]> {
+  const all: AuthUserRow[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error(`lista kont: ${error.message}`);
+    const users = data.users ?? [];
+    for (const u of users) {
+      all.push({
+        id: u.id,
+        email: u.email ?? null,
+        created_at: u.created_at,
+        last_sign_in_at: u.last_sign_in_at ?? null,
+        banned_until: u.banned_until ?? null,
+      });
+    }
+    if (users.length < 1000) break;
+  }
+  return all;
+}
+
+function requireAdminClient(): SupabaseClient {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("Brak konfiguracji Supabase (SUPABASE_URL, SUPABASE_SECRET_KEY).");
+  return supabase;
+}
+
+export async function loadAdminDashboard(now: Date = new Date(), days = PANEL_DAYS): Promise<PanelMetrics> {
+  const supabase = requireAdminClient();
+  const since = periodStart(now, days).toISOString();
+  const [usage, conversations, users] = await Promise.all([
+    supabase.from("api_usage").select("created_at, user_id, model, input_tokens, output_tokens").gte("created_at", since).limit(PANEL_ROW_LIMIT),
+    supabase.from("conversations").select("created_at, user_id").gte("created_at", since).limit(PANEL_ROW_LIMIT),
+    listAllAuthUsers(supabase),
+  ]);
+  for (const r of [usage, conversations]) if (r.error) throw new Error(r.error.message);
+  return buildMetrics(
+    { usage: (usage.data ?? []) as AdminUsageRow[], conversations: (conversations.data ?? []) as ConversationRow[], totalAccounts: users.length },
+    now,
+    estimateCost,
+    days,
+  );
+}
+
+export async function loadAdminUsers(now: Date = new Date()): Promise<UserRow[]> {
+  const supabase = requireAdminClient();
+  const since = periodStart(now).toISOString();
+  const [users, conversations, usage, events] = await Promise.all([
+    listAllAuthUsers(supabase),
+    supabase.from("conversations").select("created_at, user_id").limit(PANEL_ROW_LIMIT),
+    supabase.from("api_usage").select("created_at, user_id, model, input_tokens, output_tokens").gte("created_at", since).limit(PANEL_ROW_LIMIT),
+    supabase.from("security_events").select("created_at, user_id, kind").gte("created_at", since).limit(PANEL_ROW_LIMIT),
+  ]);
+  for (const r of [conversations, usage, events]) if (r.error) throw new Error(r.error.message);
+  return buildUserRows(
+    {
+      users,
+      conversations: (conversations.data ?? []) as ConversationRow[],
+      usage: (usage.data ?? []) as AdminUsageRow[],
+      events: (events.data ?? []) as AdminEventRow[],
+    },
+    now,
+    (email) => isAdminEmail(email),
+  );
+}
+
+// Blokada / odblokowanie konta – blokada wbudowana w Supabase Auth (ban_duration), wyłącznie na serwerze.
+// admin: zalogowany administrator (sprawdzony w akcji serwera). Identyfikator konta z przeglądarki sprawdzamy tutaj.
+export async function setUserBlocked(
+  admin: { id: string; email: string | null },
+  targetId: unknown,
+  block: boolean,
+): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  if (!isUuid(targetId)) return { ok: false, message: "Nieprawidłowy identyfikator konta." };
+  const supabase = requireAdminClient();
+  const { data, error } = await supabase.auth.admin.getUserById(targetId);
+  const target = !error && data.user ? { id: data.user.id, email: data.user.email ?? null } : null;
+  const decision = blockDecision(admin, target, (email) => isAdminEmail(email));
+  if (!decision.ok) return decision;
+  const { error: updateError } = await supabase.auth.admin.updateUserById(targetId, { ban_duration: block ? BAN_DURATION : "none" });
+  if (updateError) {
+    console.error(`[Amber] /admin/users – błąd blokady: ${updateError.message.slice(0, 200)}`);
+    return { ok: false, message: "Nie udało się zmienić stanu konta. Spróbuj ponownie." };
+  }
+  // Kto (user_id/user_email administratora), kogo (reason), kiedy (created_at).
+  await logSecurityEvent(admin, block ? "blokada konta" : "odblokowanie konta", `konto ${target!.email ?? target!.id}`);
+  return { ok: true, message: block ? `Zablokowano konto ${target!.email ?? ""}.` : `Odblokowano konto ${target!.email ?? ""}.` };
 }
 
 // Lekcja 7: magazyny danych osoby zalogowanej – z klienta jej sesji (RLS). Bez klucza secret.

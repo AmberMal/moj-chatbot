@@ -2,6 +2,8 @@
 export const AUTH_MIN_PASSWORD = 8;
 
 export const AUTH_MESSAGES = {
+  // Lekcja 11, Warsztat 2: konto zablokowane w panelu /admin/users (Supabase Auth: kod user_banned).
+  banned: "To konto jest zablokowane. Skontaktuj się z Amber Security Systems Ltd.",
   notConfigured:
     "Logowanie nie jest skonfigurowane: brak NEXT_PUBLIC_SUPABASE_URL lub NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY w .env.local.",
   emptyEmail: "Wpisz adres e-mail.",
@@ -44,6 +46,8 @@ export function authErrorMessage(error: { code?: string; message?: string } | nu
   switch (error?.code) {
     case "invalid_credentials":
       return AUTH_MESSAGES.wrongPassword;
+    case "user_banned":
+      return AUTH_MESSAGES.banned;
     case "user_already_exists":
     case "email_exists":
     case "identity_already_exists":
