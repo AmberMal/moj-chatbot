@@ -5,6 +5,7 @@ import Link from "next/link";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { createSupabaseBrowserClient } from "../lib/supabase-auth/client";
 import { userInitial } from "../lib/amber-user-info";
+import { EXAMPLE_QUESTION } from "../lib/amber-product";
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   AGENT_API,
@@ -526,6 +527,13 @@ export default function Chat({
           ) : (
             <p className="hint">Napisz pierwszą wiadomość, aby zacząć rozmowę.</p>
           ))}
+        {/* Lekcja 11, Warsztat 1: jeden gotowy przykład do kliknięcia (pytanie z PRODUKT.md) – w nowej rozmowie. */}
+        {messages.length === 0 && analyses.length === 0 && historyStatus !== "loading" && (
+          <button type="button" className="example-question" disabled={isLocked} onClick={() => sendChat({ text: EXAMPLE_QUESTION })}>
+            <span className="example-label">Przykład</span>
+            {EXAMPLE_QUESTION}
+          </button>
+        )}
 
         {analysesAfter(0)}
 

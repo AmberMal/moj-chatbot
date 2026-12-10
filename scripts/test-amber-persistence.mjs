@@ -440,7 +440,7 @@ console.log("\n=== 7. Bezpieczeństwo i interfejs (kod źródłowy) ===");
   check("„Nowa rozmowa” nie kasuje niczego w bazie (bez fetch/DELETE)", !/handleNewConversation\(\)\s*\{[^}]*fetch/.test(ui) && !ui.includes('"DELETE"'));
   check("Po otwarciu strony czat wczytuje ostatnią rozmowę", ui.includes(": LATEST_CONVERSATION_API") && ui.includes("fetch(url") && ui.includes("setMessages(data.messages)"));
   check("Każda wiadomość wysyłana z numerem rozmowy (sendChat)", (ui.match(/sendMessage\(/g) ?? []).length === 1 && ui.includes("body: { conversationId: conversationIdRef.current }") &&
-    (ui.match(/sendChat\(/g) ?? []).length === 3);
+    (ui.match(/sendChat\(/g) ?? []).length === 4); // lekcja 11: + gotowy przykład w pustym czacie
   check("Podczas wczytywania przyciski są zablokowane", ui.includes('historyStatus === "loading"') && ui.includes("isLocked = isBusy || isGenerating || isAnalyzing || historyStatus"));
   check("Komunikat o błędzie wczytywania po polsku", HISTORY_LOAD_ERROR.startsWith("Nie udało się wczytać"));
   check("Destrukturyzacja useChat bez zmian (stop, setMessages)", ui.includes("const { messages, sendMessage, status, error, clearError, stop, setMessages } = useChat({"));

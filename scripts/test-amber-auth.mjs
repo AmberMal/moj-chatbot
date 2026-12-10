@@ -72,8 +72,18 @@ const auth = read("lib/auth.ts");
 check("Serwer weryfikuje sesję przez getUser() – pyta Supabase, wylogowanie działa od razu (nie getSession, nie getClaims)", auth.includes("supabase.auth.getUser()") && !auth.includes("auth.getSession(") && !auth.includes("auth.getClaims()"));
 check("Proxy: getClaims, plik proxy.ts z funkcją proxy", read("lib/supabase-auth/proxy.ts").includes("auth.getClaims()") && read("proxy.ts").includes("export async function proxy"));
 check("Brak middleware.ts (Next.js 16 – proxy.ts)", !existsSync(new URL("../middleware.ts", import.meta.url)));
-const pages = ["app/page.tsx", "app/history/page.tsx", "app/profile/page.tsx", "app/upload/page.tsx", "app/dashboard/page.tsx"];
+const pages = ["app/history/page.tsx", "app/profile/page.tsx", "app/upload/page.tsx", "app/dashboard/page.tsx"];
 check("Strony: bez logowania redirect na /login i dynamiczne", pages.every((p) => read(p).includes('if (!user) redirect(loginUrl(') && read(p).includes('export const dynamic = "force-dynamic"')));
+// Lekcja 11, Warsztat 1: „/” bez logowania – strona powitalna (bez modelu i bazy); czat tylko po zalogowaniu.
+const home = read("app/page.tsx");
+check("Strona główna: bez logowania strona powitalna, czat tylko dla zalogowanej osoby", home.includes('export const dynamic = "force-dynamic"') &&
+  /if \(!user\) \{[\s\S]*return <Landing \/>;[\s\S]*\}/.test(home) && home.indexOf("<Landing />") < home.indexOf("<Chat "));
+const landing = read("app/_landing/landing.tsx");
+check("Strona powitalna nie wywołuje modelu i nie czyta bazy", !/supabase|getSupabase|openrouter|generateText|streamText|fetch\(/i.test(landing + read("app/_landing/typing-demo.tsx") + read("app/_landing/reveal.tsx")));
+const { isPublicPath } = await import("../lib/supabase-auth/proxy.ts").catch(() => ({}));
+if (isPublicPath) check("Proxy: publiczne tylko „/”, /login, /auth/*, /api/* – reszta wymaga logowania",
+  isPublicPath("/") && isPublicPath("/login") && !isPublicPath("/misje") && !isPublicPath("/dashboard") && !isPublicPath("/admin/security") && !isPublicPath("/history") && !isPublicPath("/rolka"));
+else check("Proxy: tylko dokładnie „/” dodane do stron publicznych", /pathname === "\/" \|\|/.test(read("lib/supabase-auth/proxy.ts")) && !/startsWith\("\/"\)/.test(read("lib/supabase-auth/proxy.ts")));
 check("/login dynamiczna, zakładki „Zaloguj się” i „Załóż konto”", read("app/login/page.tsx").includes('export const dynamic = "force-dynamic"') &&
   read("app/login/auth-form.tsx").includes("Zaloguj się") && read("app/login/auth-form.tsx").includes("Załóż konto"));
 check("Czat: e-mail i „Wyloguj” przez Supabase", read("app/chat.tsx").includes("user-email") && read("app/chat.tsx").includes("Wyloguj") && read("app/chat.tsx").includes("auth.signOut()"));

@@ -10,8 +10,11 @@ export const LOGIN_PAGE = LOGIN_PATH;
 
 // Strony dostępne bez logowania. Endpointy (/api) nie są przekierowywane – same zwracają 401.
 // Lekcja 7, Warsztat 3: trasy logowania przez Google (/auth/google, /auth/callback) – też bez logowania.
+// Lekcja 11: tylko dokładnie „/” – wszystkie pozostałe strony nadal wymagają logowania.
 export function isPublicPath(pathname: string): boolean {
   return (
+    // Lekcja 11, Warsztat 1: „/” – niezalogowana osoba widzi stronę powitalną (app/page.tsx sam decyduje: czat albo strona powitalna).
+    pathname === "/" ||
     pathname === LOGIN_PAGE ||
     pathname.startsWith(`${LOGIN_PAGE}/`) ||
     pathname.startsWith("/api/") ||

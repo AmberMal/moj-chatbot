@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[]; blad?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; blad?: string | string[]; konto?: string | string[] }>;
 }) {
   const params = await searchParams;
   // Standard: dokąd wrócić po zalogowaniu (tylko adres wewnątrz aplikacji, inaczej czat).
@@ -20,6 +20,8 @@ export default async function LoginPage({
   const callbackError = readAuthCallbackError(params.blad);
   const initialError =
     callbackError === "anulowano" ? AUTH_MESSAGES.googleCancelled : callbackError === "google" ? AUTH_MESSAGES.googleFailed : "";
+  // Lekcja 11: /login?konto=nowe (przycisk „Zacznij za darmo”) – od razu zakładka „Załóż konto”.
+  const initialMode = (Array.isArray(params.konto) ? params.konto[0] : params.konto) === "nowe" ? "signup" : "login";
   // Zalogowana osoba nie potrzebuje tej strony – od razu tam, dokąd chciała wejść.
   if (await getCurrentUser()) redirect(next);
 
@@ -29,7 +31,7 @@ export default async function LoginPage({
         <h1 className="brand-logo">Amber</h1>
         <p className="brand-tagline">Asystent Amber Security Systems Ltd – alarmy, CCTV i ochrona przeciwpożarowa</p>
       </header>
-      <AuthForm configured={getSupabaseAuthConfig() !== null} next={next} initialError={initialError} />
+      <AuthForm configured={getSupabaseAuthConfig() !== null} next={next} initialError={initialError} initialMode={initialMode} />
     </main>
   );
 }

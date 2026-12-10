@@ -12,8 +12,19 @@ import {
 } from "../../lib/amber-auth-messages";
 
 // Lekcja 7: dwie zakładki – „Zaloguj się” i „Załóż konto” (e-mail i hasło).
-export default function AuthForm({ configured, next, initialError = "" }: { configured: boolean; next: string; initialError?: string }) {
-  const [mode, setMode] = useState<AuthMode>("login");
+// Lekcja 11: initialMode – przycisk „Zacznij za darmo” ze strony powitalnej otwiera od razu „Załóż konto”.
+export default function AuthForm({
+  configured,
+  next,
+  initialError = "",
+  initialMode = "login",
+}: {
+  configured: boolean;
+  next: string;
+  initialError?: string;
+  initialMode?: AuthMode;
+}) {
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(initialError);
