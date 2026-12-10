@@ -21,6 +21,10 @@ const manifest = read("app/manifest.ts");
 check("Manifest: nazwa, krótka nazwa, start_url, kolory, ikona; bez trybu offline", ["name:", "short_name:", 'start_url: "/"', "background_color:", "theme_color:", 'src: "/icon"'].every((k) => manifest.includes(k)) && !/serviceWorker|workbox|navigator\./i.test(manifest));
 check("Hasło w podglądzie = hasło strony powitalnej", PRODUCT_SLOGAN === "Pomoc w sprawie alarmu, o każdej porze.");
 
+check("Gruba czcionka logo w obrazkach (plik w projekcie + licencja), podgląd i ikony jej używają",
+  has("assets/fonts/DejaVuSansCondensed-Bold.ttf") && has("assets/fonts/DejaVu-LICENSE.txt") && has("assets/fonts/Geist-Regular.ttf") &&
+  ["app/opengraph-image.tsx", "app/icon.tsx", "app/apple-icon.tsx"].every((f) => read(f).includes("fonts: await ogFonts()") && read(f).includes("LOGO_FONT")));
+
 console.log("\n=== 2. Motyw jasny / ciemny ===");
 const toggle = read("app/theme-toggle.tsx");
 check("Przełącznik na każdej stronie (w layout)", layout.includes("<ThemeToggle />") && toggle.startsWith('"use client"'));

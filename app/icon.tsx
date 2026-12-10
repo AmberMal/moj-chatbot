@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LOGO_FONT, ogFonts } from "../lib/amber-og-fonts";
 import { BRAND_INK, BRAND_YELLOW } from "../lib/amber-product";
 
 // Lekcja 11, Warsztat 3: favicon – żółty kwadrat z czarną literą A, jak logo Amber (plik specjalny app/icon).
@@ -6,7 +7,7 @@ import { BRAND_INK, BRAND_YELLOW } from "../lib/amber-product";
 export const size = { width: 512, height: 512 };
 export const contentType = "image/png";
 
-export default function Icon() {
+export default async function Icon() {
   return new ImageResponse(
     (
       <div
@@ -19,6 +20,7 @@ export default function Icon() {
           background: BRAND_YELLOW,
           color: BRAND_INK,
           fontSize: 360,
+          fontFamily: LOGO_FONT,
           fontWeight: 700,
           letterSpacing: -10,
           paddingTop: 30,
@@ -27,6 +29,6 @@ export default function Icon() {
         A
       </div>
     ),
-    { ...size },
+    { ...size, fonts: await ogFonts() },
   );
 }

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LOGO_FONT, TEXT_FONT, ogFonts } from "../lib/amber-og-fonts";
 import { BRAND_INK, BRAND_NAVY, BRAND_YELLOW, PRODUCT_COMPANY, PRODUCT_NAME, PRODUCT_SLOGAN, displaySiteUrl } from "../lib/amber-product";
 
 // Lekcja 11, Warsztat 3: obraz podglądu linku (plik specjalny app/opengraph-image), 1200×630,
@@ -7,14 +8,14 @@ export const alt = `${PRODUCT_NAME} – ${PRODUCT_SLOGAN}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpengraphImage() {
+export default async function OpengraphImage() {
   const url = displaySiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#ffffff", color: "#2d3540" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#ffffff", color: "#2d3540", fontFamily: TEXT_FONT }}>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 90px" }}>
           <div style={{ display: "flex" }}>
-            <div style={{ display: "flex", background: BRAND_YELLOW, color: BRAND_INK, fontSize: 64, letterSpacing: 4, padding: "14px 34px 8px" }}>AMBER</div>
+            <div style={{ display: "flex", background: BRAND_YELLOW, color: BRAND_INK, fontFamily: LOGO_FONT, fontWeight: 700, fontSize: 76, letterSpacing: 3, padding: "10px 34px 6px" }}>AMBER</div>
           </div>
           <div style={{ display: "flex", marginTop: 46, fontSize: 70, lineHeight: 1.1, maxWidth: 980 }}>{PRODUCT_SLOGAN}</div>
           <div style={{ display: "flex", width: 140, height: 10, marginTop: 34, borderRadius: 5, background: BRAND_YELLOW }} />
@@ -26,6 +27,6 @@ export default function OpengraphImage() {
         </div>
       </div>
     ),
-    { ...size },
+    { ...size, fonts: await ogFonts() },
   );
 }
