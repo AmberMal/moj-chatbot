@@ -63,6 +63,21 @@ console.log("\n=== 2b. Standard: 7 / 30 dni i podział tokenów ===");
   check("Skrypt dostępu: /admin/dashboard (7 i 30 dni) i /admin/users – bez logowania i zwykłe konto", ["/admin/dashboard", "/admin/dashboard?okres=30", "/admin/users"].every((p) => script.includes(`"${p}"`)));
 }
 
+console.log("\n=== 2c. Dla szybkich: koszt jednej rozmowy i najczęstsze funkcje ===");
+{
+  const rows2 = [
+    { created_at: "2026-12-10T10:00:00Z", user_id: "u1", model: "google/gemini-3.8-flash", input_tokens: 1000, output_tokens: 0, endpoint: "czat" },
+    { created_at: "2026-12-10T10:05:00Z", user_id: "u1", model: "google/gemini-3.8-flash", input_tokens: 1000, output_tokens: 0, endpoint: "czat" },
+    { created_at: "2026-12-09T10:00:00Z", user_id: "u2", model: "google/gemini-3.8-flash", input_tokens: 1000, output_tokens: 0, endpoint: "misje" },
+  ];
+  const mm = buildMetrics({ usage: rows2, conversations: conversations.slice(0, 2), totalAccounts: 2 }, NOW, estimateCost);
+  check("Koszt jednej rozmowy = koszt ÷ rozmowy", Math.abs(mm.costPerConversation - mm.cost / 2) < 1e-12, String(mm.costPerConversation));
+  check("Bez rozmów → „brak danych” (null), nie zero", buildMetrics({ usage: rows2, conversations: [], totalAccounts: 2 }, NOW, estimateCost).costPerConversation === null);
+  check("Najczęstsze funkcje: od największej liczby, nazwy po polsku", mm.endpoints.length === 2 && mm.endpoints[0].endpoint === "czat" && mm.endpoints[0].count === 2 && mm.endpoints[0].label === "Czat" && mm.endpoints[1].label === "Misje");
+  check("Cztery główne metryki bez zmian (te same pola)", ["activeUsers", "conversations", "tokens", "cost"].every((k) => k in mm));
+  check("Panel czyta kolumnę endpoint z api_usage", /select\("created_at, user_id, model, input_tokens, output_tokens, endpoint"\)/.test(read("lib/supabase.ts")));
+}
+
 console.log("\n=== 3. Użytkownicy i blokada ===");
 const users = [
   { id: "u1", email: "admin@x.pl", created_at: "2026-11-01T10:00:00Z", last_sign_in_at: "2026-12-10T08:00:00Z", banned_until: null },
@@ -122,7 +137,7 @@ check("Z conversations tylko user_id i created_at (bez tytułów i treści)", !/
 check("Rate limit: isBlocked przekazany do checkRateLimit", /isBlocked: client \? \(userId\) => isUserBlocked\(client, userId\)/.test(supa));
 check("Wykresy: Recharts w komponencie klienckim, bez Supabase w przeglądarce", read("app/admin/dashboard/charts.tsx").startsWith('"use client"') && read("app/admin/dashboard/charts.tsx").includes('from "recharts"') &&
   !/supabase|SECRET/i.test(read("app/admin/dashboard/charts.tsx") + read("app/admin/users/users-table.tsx")));
-check("Pod każdym kafelkiem: źródło (tabela) i okres; koszt podpisany „Szacunek”", (read("app/admin/dashboard/page.tsx").match(/className="admin-source"/g) ?? []).length === 4 && read("app/admin/dashboard/page.tsx").includes("<strong>Szacunek</strong>"));
+check("Pod każdym kafelkiem: źródło (tabela) i okres; koszt podpisany „Szacunek”", (read("app/admin/dashboard/page.tsx").match(/className="admin-source"/g) ?? []).length === 6 && read("app/admin/dashboard/page.tsx").includes("<strong>Szacunek</strong>"));
 check("Brak usuwania kont i podglądu rozmów w panelu", !/deleteUser|from\("messages"\)/.test(supa.slice(supa.indexOf("panel administratora"), supa.indexOf("Lekcja 7: magazyny"))) && !read("app/admin/users/users-table.tsx").includes("/history"));
 check("Wspólne menu na trzech stronach panelu", ["app/admin/dashboard/page.tsx", "app/admin/users/page.tsx", "app/admin/security/page.tsx"].every((p) => read(p).includes("<AdminNav")));
 check("Istniejąca strona /dashboard (zwykły użytkownik) bez zmian w dostępie", read("app/dashboard/page.tsx").includes("if (!user) redirect(loginUrl(") && !read("app/dashboard/page.tsx").includes("isAdminEmail"));

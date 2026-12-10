@@ -92,6 +92,37 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             </section>
           </div>
           <Charts series={metrics.series} />
+          {/* W2 Dla szybkich: liczby ważne dla mojego produktu (cztery główne metryki bez zmian) */}
+          <h2 className="admin-subtitle">Czy Amber się przydaje?</h2>
+          <div className="admin-extra">
+            <section className="admin-tile">
+              <h2>Koszt jednej rozmowy</h2>
+              <p className="admin-value">{formatCost(metrics.costPerConversation)}</p>
+              <p className="admin-source">
+                <strong>Szacunek:</strong> koszt (kafelek „Koszt”) ÷ liczba nowych rozmów (<code>conversations</code>), {period}. Bez rozmów albo bez
+                znanego kosztu: „brak danych”.
+              </p>
+            </section>
+            <section className="admin-tile admin-usage">
+              <h2>Z czego klienci korzystają najczęściej</h2>
+              {metrics.endpoints.length === 0 ? (
+                <p className="hint">Brak wywołań w tym okresie.</p>
+              ) : (
+                <ol className="admin-bars">
+                  {metrics.endpoints.map((e) => (
+                    <li key={e.endpoint}>
+                      <span className="admin-bar-label">{e.label}</span>
+                      <span className="admin-bar-track" aria-hidden="true">
+                        <span className="admin-bar-fill" style={{ width: `${Math.max(4, (e.count / metrics.endpoints[0].count) * 100)}%` }} />
+                      </span>
+                      <span className="admin-bar-count">{formatNumber(e.count)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className="admin-source">Liczba wywołań według funkcji – kolumna endpoint w tabeli <code>api_usage</code>, {period}.</p>
+            </section>
+          </div>
           <p className="admin-note">Dni bez danych są na wykresach jako zero. Bez treści rozmów – tylko liczby.</p>
         </>
       )}

@@ -6,7 +6,7 @@ export const PANEL_DAYS = 7;
 export const PANEL_TIME_ZONE = "Europe/Warsaw"; // tak samo jak dzień limitów (lib/amber-rate-limit.ts)
 const DAY_MS = 24 * 3600 * 1000;
 
-export type UsageRow = { created_at: string; user_id: string | null; model: string | null; input_tokens: number | null; output_tokens: number | null };
+export type UsageRow = { created_at: string; user_id: string | null; model: string | null; input_tokens: number | null; output_tokens: number | null; endpoint?: string | null };
 export type ConversationRow = { created_at: string; user_id: string | null };
 export type EventRow = { created_at: string; user_id: string | null; kind: string };
 export type AuthUserRow = {
@@ -65,6 +65,21 @@ export type PanelMetrics = {
   cost: number | null; // null = „brak danych” (żadnego wywołania o znanej cenie)
   calls: number;
   unknownCostCalls: number;
+  // W2 Dla szybkich: z czego klienci korzystają najczęściej (kolumna endpoint w api_usage), od największej liczby.
+  endpoints: { endpoint: string; label: string; count: number }[];
+  // W2 Dla szybkich: szacunkowy koszt jednej rozmowy = koszt / rozmowy; null = „brak danych”.
+  costPerConversation: number | null;
+};
+
+// Nazwy funkcji po polsku (wartości kolumny endpoint – lib/amber-rate-limit.ts, RATE_LIMIT_ENDPOINTS).
+export const ENDPOINT_LABELS: Record<string, string> = {
+  czat: "Czat",
+  analiza: "Analiza JSON",
+  obraz: "Generowanie obrazów",
+  misje: "Misje",
+  triage: "Triage maili",
+  "baza-wiedzy": "Baza wiedzy (dokumenty)",
+  dashboard: "Dashboard podróży",
 };
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -93,6 +108,7 @@ export function buildMetrics(
   const allUsers = new Set<string>();
   let knownCostCalls = 0;
   let calls = 0;
+  const endpointCounts = new Map<string, number>();
 
   for (const row of input.usage) {
     const key = dayKey(row.created_at);
@@ -104,6 +120,8 @@ export function buildMetrics(
       if (!usersByDay.has(key)) usersByDay.set(key, new Set());
       usersByDay.get(key)!.add(row.user_id);
     }
+    const endpoint = row.endpoint?.trim() || "inne";
+    endpointCounts.set(endpoint, (endpointCounts.get(endpoint) ?? 0) + 1);
     point.inputTokens += n(row.input_tokens);
     point.outputTokens += n(row.output_tokens);
     const cost = callCost(row, estimate);
@@ -125,18 +143,25 @@ export function buildMetrics(
   }
   const sum = (f: (p: DayPoint) => number) => series.reduce((a, p) => a + f(p), 0);
   const unknownCostCalls = sum((p) => p.unknownCostCalls);
+  const cost = knownCostCalls > 0 || calls === 0 ? sum((p) => p.cost ?? 0) : null;
+  const conversationsTotal = sum((p) => p.conversations);
   return {
     days: keys,
     series,
     activeUsers: allUsers.size,
     totalAccounts: input.totalAccounts,
-    conversations: sum((p) => p.conversations),
+    conversations: conversationsTotal,
     inputTokens: sum((p) => p.inputTokens),
     outputTokens: sum((p) => p.outputTokens),
     tokens: sum((p) => p.tokens),
-    cost: knownCostCalls > 0 || calls === 0 ? sum((p) => p.cost ?? 0) : null,
+    cost,
     calls,
     unknownCostCalls,
+    endpoints: [...endpointCounts]
+      .map(([endpoint, count]) => ({ endpoint, label: ENDPOINT_LABELS[endpoint] ?? endpoint, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    // Bez rozmów albo bez znanego kosztu nie da się policzyć – „brak danych”, nie zero.
+    costPerConversation: cost !== null && conversationsTotal > 0 ? cost / conversationsTotal : null,
   };
 }
 

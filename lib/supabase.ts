@@ -240,7 +240,7 @@ export async function loadAdminDashboard(now: Date = new Date(), days = PANEL_DA
   const supabase = requireAdminClient();
   const since = periodStart(now, days).toISOString();
   const [usage, conversations, users] = await Promise.all([
-    supabase.from("api_usage").select("created_at, user_id, model, input_tokens, output_tokens").gte("created_at", since).limit(PANEL_ROW_LIMIT),
+    supabase.from("api_usage").select("created_at, user_id, model, input_tokens, output_tokens, endpoint").gte("created_at", since).limit(PANEL_ROW_LIMIT),
     supabase.from("conversations").select("created_at, user_id").gte("created_at", since).limit(PANEL_ROW_LIMIT),
     listAllAuthUsers(supabase),
   ]);
