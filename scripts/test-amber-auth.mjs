@@ -82,8 +82,16 @@ const landing = read("app/_landing/landing.tsx");
 check("Strona powitalna nie wywołuje modelu i nie czyta bazy", !/supabase|getSupabase|openrouter|generateText|streamText|fetch\(/i.test(landing + read("app/_landing/typing-demo.tsx") + read("app/_landing/reveal.tsx")));
 const { isPublicPath } = await import("../lib/supabase-auth/proxy.ts").catch(() => ({}));
 if (isPublicPath) check("Proxy: publiczne tylko „/”, /login, /auth/*, /api/* – reszta wymaga logowania",
-  isPublicPath("/") && isPublicPath("/login") && !isPublicPath("/misje") && !isPublicPath("/dashboard") && !isPublicPath("/admin/security") && !isPublicPath("/history") && !isPublicPath("/rolka"));
-else check("Proxy: tylko dokładnie „/” dodane do stron publicznych", /pathname === "\/" \|\|/.test(read("lib/supabase-auth/proxy.ts")) && !/startsWith\("\/"\)/.test(read("lib/supabase-auth/proxy.ts")));
+  isPublicPath("/") && isPublicPath("/rolka") && isPublicPath("/login") && !isPublicPath("/misje") && !isPublicPath("/dashboard") && !isPublicPath("/admin/security") && !isPublicPath("/history") && !isPublicPath("/rolka/x"));
+else check("Proxy: tylko dokładnie „/” i „/rolka” dodane do stron publicznych", /pathname === "\/" \|\|/.test(read("lib/supabase-auth/proxy.ts")) &&
+  /pathname === "\/rolka" \|\|/.test(read("lib/supabase-auth/proxy.ts")) && !/startsWith\("\/"\)|startsWith\("\/rolka/.test(read("lib/supabase-auth/proxy.ts")));
+// Lekcja 11, Warsztat 1 (Standard): rolka – bez danych, bez modelu, bez linku w menu, adres tylko z NEXT_PUBLIC_SITE_URL.
+const reel = read("app/rolka/page.tsx") + read("app/rolka/reel.tsx");
+check("Rolka: bez bazy, modelu i logowania; adres z NEXT_PUBLIC_SITE_URL", !/supabase|getCurrentUser|openrouter|generateText|streamText|fetch\(/i.test(reel) && reel.includes("process.env.NEXT_PUBLIC_SITE_URL"));
+check("Rolka: brak linku w menu czatu i na stronie powitalnej", !read("app/chat.tsx").includes("/rolka") && !read("app/_landing/landing.tsx").includes("/rolka"));
+const { displaySiteUrl } = await import("../lib/amber-product.ts");
+check("displaySiteUrl: https → sama domena, brak/zły adres → null", displaySiteUrl("https://amber-chatbot-tau.vercel.app/") === "amber-chatbot-tau.vercel.app" &&
+  displaySiteUrl(undefined) === null && displaySiteUrl("") === null && displaySiteUrl("javascript:alert(1)") === null && displaySiteUrl("nie adres") === null);
 check("/login dynamiczna, zakładki „Zaloguj się” i „Załóż konto”", read("app/login/page.tsx").includes('export const dynamic = "force-dynamic"') &&
   read("app/login/auth-form.tsx").includes("Zaloguj się") && read("app/login/auth-form.tsx").includes("Załóż konto"));
 check("Czat: e-mail i „Wyloguj” przez Supabase", read("app/chat.tsx").includes("user-email") && read("app/chat.tsx").includes("Wyloguj") && read("app/chat.tsx").includes("auth.signOut()"));

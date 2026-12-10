@@ -15,6 +15,8 @@ export function isPublicPath(pathname: string): boolean {
   return (
     // Lekcja 11, Warsztat 1: „/” – niezalogowana osoba widzi stronę powitalną (app/page.tsx sam decyduje: czat albo strona powitalna).
     pathname === "/" ||
+    // Lekcja 11, Warsztat 1 (Standard): 15-sekundowa rolka – bez logowania, bez danych.
+    pathname === "/rolka" ||
     pathname === LOGIN_PAGE ||
     pathname.startsWith(`${LOGIN_PAGE}/`) ||
     pathname.startsWith("/api/") ||

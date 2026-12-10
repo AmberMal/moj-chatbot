@@ -10,3 +10,19 @@ export const EXAMPLE_ANSWER =
 // Adres rejestracji: strona logowania od razu na zakładce „Załóż konto”.
 export const SIGNUP_PATH = "/login?konto=nowe";
 export const LOGIN_PAGE_PATH = "/login";
+
+// Hasło ze strony powitalnej (nagłówek) – także w rolce.
+export const PRODUCT_SLOGAN = "Zapytaj o swoje zabezpieczenia. Wiesz, co dalej.";
+
+// Lekcja 11, Warsztat 1 (Standard): adres aplikacji do pokazania w rolce – bez „https://” i końcowego „/”.
+// Tylko poprawny adres http(s); inaczej null (rolka pokaże samą nazwę).
+export function displaySiteUrl(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return `${url.host}${url.pathname === "/" ? "" : url.pathname.replace(/\/$/, "")}`;
+  } catch {
+    return null;
+  }
+}

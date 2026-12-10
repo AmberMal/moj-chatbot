@@ -1233,3 +1233,55 @@ h1 { margin: 0; font-size: 26px; }
 .example-question:disabled { opacity: 0.6; cursor: default; }
 .example-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; background: var(--accent); color: var(--accent-ink); padding: 3px 8px; border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .example-question { transition: none; } }
+
+/* ==========================================================================
+   Lekcja 11, Warsztat 1 (Standard): rolka /rolka – 9:16, 15 sekund.
+   Kolory i styl ruchu jak na stronie powitalnej. Tylko transform i opacity.
+   ========================================================================== */
+.rolka-page { min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: #eef0f3; }
+.rolka {
+  position: relative; overflow: hidden; container-type: size; cursor: pointer;
+  height: min(calc(100dvh - 32px), calc((100vw - 32px) * 16 / 9)); aspect-ratio: 9 / 16;
+  background: radial-gradient(70% 45% at 50% 0%, var(--accent-soft), transparent 75%), var(--landing-bg);
+  color: var(--landing-text); border-radius: 24px; box-shadow: 0 24px 60px rgba(31, 45, 61, 0.18);
+}
+.rolka:focus-visible { outline: 3px solid var(--landing-navy); outline-offset: 4px; }
+.rolka-slide {
+  position: absolute; inset: 0; padding: 0 8cqw; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  opacity: 0;
+  animation: rolka-in 0.6s var(--landing-ease) var(--in) both, rolka-out 0.4s ease-in var(--out, 999s) forwards;
+}
+.rolka-final { animation: rolka-in 0.7s var(--landing-ease) var(--in) both; }
+@keyframes rolka-in { from { opacity: 0; transform: translateY(6cqh); } to { opacity: 1; transform: none; } }
+@keyframes rolka-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-5cqh); } }
+.rolka-small { margin: 0 0 3cqh; font-size: 2.6cqh; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--landing-muted); }
+.rolka-big { margin: 0; font-size: 5.4cqh; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.rolka-line { display: block; width: 22cqw; height: 0.8cqh; margin-top: 3.5cqh; border-radius: 1cqh; background: var(--accent); }
+.rolka-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 3cqh; text-align: left; }
+.rolka-item {
+  display: flex; align-items: center; gap: 4cqw; padding: 2.6cqh 5cqw; border-radius: 2cqh; background: #fff; border: 1px solid var(--landing-line);
+  box-shadow: 0 1cqh 3cqh rgba(31, 45, 61, 0.08);
+  animation: rolka-in 0.6s var(--landing-ease) var(--in) both;
+}
+.rolka-item strong { display: block; font-size: 3.4cqh; line-height: 1.2; }
+.rolka-item em { display: block; font-style: normal; font-size: 2.4cqh; color: var(--landing-muted); margin-top: 0.4cqh; }
+.rolka-num {
+  flex: none; width: 6.4cqh; height: 6.4cqh; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 3cqh;
+}
+.rolka .rolka-logo { font-size: 8cqh; padding: 2.2cqh 4cqh 0 4.4cqh; margin-bottom: 4cqh; }
+.rolka-url {
+  margin: 4cqh 0 0; padding: 1.4cqh 3.6cqh; border-radius: 1.2cqh; background: var(--landing-navy); color: #fff; font-size: 2.6cqh; font-weight: 600;
+}
+.rolka-progress {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 0.7cqh; background: var(--landing-navy); transform-origin: left center;
+  animation: rolka-progress 15s linear both;
+}
+@keyframes rolka-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* Ograniczone animacje: plansze zmieniają się bez przesuwania (tylko przezroczystość) */
+@keyframes rolka-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rolka-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .rolka-slide { animation-name: rolka-fade-in, rolka-fade-out; }
+  .rolka-final, .rolka-item { animation-name: rolka-fade-in; }
+}
