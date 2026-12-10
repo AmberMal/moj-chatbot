@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 
 // Lekcja 11, Warsztat 1: tytuł i opis strony (karta przeglądarki, wyszukiwarki).
 export const metadata: Metadata = {
-  title: "Amber – odpowiedzi o alarmy, CCTV i ochronę przeciwpożarową",
+  title: "Amber – pomoc w sprawie alarmu, o każdej porze",
   description:
-    "Asystent Amber Security Systems Ltd. Zapytaj o alarm, CCTV, kontrolę dostępu albo system przeciwpożarowy i dowiedz się, jaki jest następny krok.",
+    "Asystent Amber Security Systems Ltd. Zapytaj o cenę, usterkę albo serwis alarmu, kamer i ochrony przeciwpożarowej – odpowiedź na podstawie oferty firmy.",
 };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ c?: string | string[] }> }) {

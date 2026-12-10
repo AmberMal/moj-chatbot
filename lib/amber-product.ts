@@ -11,8 +11,8 @@ export const EXAMPLE_ANSWER =
 export const SIGNUP_PATH = "/login?konto=nowe";
 export const LOGIN_PAGE_PATH = "/login";
 
-// Hasło ze strony powitalnej (nagłówek) – także w rolce.
-export const PRODUCT_SLOGAN = "Zapytaj o swoje zabezpieczenia. Wiesz, co dalej.";
+// Hasło ze strony powitalnej (nagłówek) – także w rolce. Lekcja 11, W1 Dla szybkich: hasło wybrane przez właścicielkę z kilku wersji.
+export const PRODUCT_SLOGAN = "Pomoc w sprawie alarmu, o każdej porze.";
 
 // Lekcja 11, Warsztat 1 (Standard): adres aplikacji do pokazania w rolce – bez „https://” i końcowego „/”.
 // Tylko poprawny adres http(s); inaczej null (rolka pokaże samą nazwę).

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EXAMPLE_ANSWER, EXAMPLE_QUESTION, LOGIN_PAGE_PATH, PRODUCT_COMPANY, PRODUCT_NAME, SIGNUP_PATH } from "../../lib/amber-product";
+import { EXAMPLE_ANSWER, EXAMPLE_QUESTION, LOGIN_PAGE_PATH, PRODUCT_COMPANY, PRODUCT_NAME, PRODUCT_SLOGAN, SIGNUP_PATH } from "../../lib/amber-product";
 import TypingDemo from "./typing-demo";
 import Reveal from "./reveal";
 
@@ -69,11 +69,9 @@ export default function Landing() {
         {/* 1. Góra strony */}
         <section className="landing-hero">
           <div className="hero-copy">
-            <h1 className="hero-title">
-              Zapytaj o swoje zabezpieczenia. <span className="hero-mark">Wiesz, co dalej.</span>
-            </h1>
+            <h1 className="hero-title">{PRODUCT_SLOGAN}</h1>
             <p className="hero-lead">
-              Alarmy, CCTV i ochrona przeciwpożarowa. Odpowiedzi z oferty {PRODUCT_COMPANY} i jasny następny krok.
+              Zapytaj o cenę, usterkę albo serwis. {PRODUCT_NAME} odpowie na podstawie oferty {PRODUCT_COMPANY}.
             </p>
             <div className="hero-actions">
               <Link href={SIGNUP_PATH} className="landing-cta">
@@ -95,7 +93,7 @@ export default function Landing() {
             </Reveal>
             <Reveal className="compare-card compare-after" variant="up" delay={120}>
               <p className="compare-label">Z {PRODUCT_NAME}</p>
-              <p>Pytasz zwykłymi słowami i wiesz, co dalej.</p>
+              <p>Pytasz zwykłymi słowami, kiedy chcesz, i wiesz, co dalej.</p>
             </Reveal>
           </div>
         </section>
