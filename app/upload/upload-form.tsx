@@ -12,6 +12,7 @@ import {
   deleteQuestion,
   formatAddedAt,
   interruptedMessage,
+  renamedQuestion,
   replaceQuestion,
   type DocumentSummary,
   type SplitMode,
@@ -25,6 +26,8 @@ type Message = { kind: "ok" | "error" | "progress"; text: string; extra?: string
 // Standard: postęp importu, blokada przycisku, lista dokumentów, zastępowanie po tytule, „Usuń”.
 // Dla szybkich (wyzwanie): wybór sposobu dzielenia tekstu – domyślnie „akapity”.
 // 27.11 (wygląd, wariant A): na górze „+ Dodaj dokument” (rozwija formularz), pod spodem tabela dokumentów.
+// 15.12 (rozbudowa): „Edytuj” – tekst dokumentu wraca do formularza; zapis = zastąpienie poprzedniej wersji
+// (nowa wersja zapisuje się w całości, dopiero potem stara znika).
 export default function UploadForm({ initialDocuments }: { initialDocuments: DocumentSummary[] }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -34,6 +37,8 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
   const [documents, setDocuments] = useState<DocumentSummary[]>(initialDocuments);
   // Formularz zawsze zwinięty na start – rozwija go przycisk „+ Dodaj dokument” (decyzja Malwiny 27.11).
   const [formOpen, setFormOpen] = useState(false);
+  // Edytowany dokument (tytuł z chwili wczytania) albo null = dodawanie nowego.
+  const [editing, setEditing] = useState<{ id: number; title: string } | null>(null);
 
   async function refreshList() {
     try {
@@ -83,6 +88,7 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
             setMessage({ kind: "ok", text: event.komunikat, extra: event.ostrzezenie });
             setTitle("");
             setContent("");
+            setEditing(null);
           } else {
             finished = true;
             setMessage({ kind: "error", text: event.komunikat });
@@ -107,8 +113,13 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
       return;
     }
     // Ten sam tytuł na liście – pytamy o zastąpienie, zanim cokolwiek wyślemy.
+    // Edycja z niezmienionym tytułem: zastąpienie bez pytania (to jest cel „Zapisz zmiany”).
     let replace = false;
-    if (documents.some((doc) => doc.title === check.title)) {
+    if (editing && editing.title === check.title) {
+      replace = true;
+    } else if (editing && !window.confirm(renamedQuestion(editing.title, check.title))) {
+      return;
+    } else if (documents.some((doc) => doc.title === check.title)) {
       if (!window.confirm(replaceQuestion(check.title))) return;
       replace = true;
     }
@@ -129,6 +140,37 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
     } finally {
       setBusy(false);
     }
+  }
+
+  async function startEdit(doc: DocumentSummary) {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`${UPLOAD_API}?id=${doc.id}`, { cache: "no-store" });
+      const data = (await response.json().catch(() => null)) as { komunikat?: unknown; tytul?: unknown; tresc?: unknown } | null;
+      if (!response.ok || typeof data?.tytul !== "string" || typeof data?.tresc !== "string") {
+        setMessage({ kind: "error", text: typeof data?.komunikat === "string" ? data.komunikat : KNOWLEDGE_MESSAGES.loadError });
+        return;
+      }
+      setTitle(data.tytul);
+      setContent(data.tresc);
+      setMode("akapity");
+      setEditing({ id: doc.id, title: data.tytul });
+      setFormOpen(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      setMessage({ kind: "error", text: KNOWLEDGE_MESSAGES.connection });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function cancelEdit() {
+    setEditing(null);
+    setTitle("");
+    setContent("");
+    setMessage(null);
   }
 
   async function remove(doc: DocumentSummary) {
@@ -171,6 +213,11 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
 
       {formOpen && (
       <form id="upload-form" className="profile-card upload-form" onSubmit={submit} noValidate>
+        {editing && (
+          <p className="hint upload-editing">
+            Edytujesz dokument „{editing.title}”. Po zapisaniu nowa wersja zastąpi poprzednią.
+          </p>
+        )}
         <label className="profile-label" htmlFor="upload-title">
           Tytuł
         </label>
@@ -194,9 +241,16 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
             </label>
           ))}
         </fieldset>
-        <button type="submit" className="logout" disabled={busy}>
-          Dodaj do bazy wiedzy
-        </button>
+        <div className="upload-buttons">
+          <button type="submit" className="logout" disabled={busy}>
+            {editing ? "Zapisz zmiany" : "Dodaj do bazy wiedzy"}
+          </button>
+          {editing && (
+            <button type="button" className="history-delete upload-cancel" disabled={busy} onClick={cancelEdit}>
+              Anuluj edycję
+            </button>
+          )}
+        </div>
         {message && (
           <div
             className={message.kind === "ok" ? "profile-ok" : message.kind === "error" ? "error" : "upload-progress"}
@@ -229,7 +283,7 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
                 <th scope="col">Fragmenty</th>
                 <th scope="col">Dodano</th>
                 <th scope="col">
-                  <span className="sr-only">Usuń</span>
+                  <span className="sr-only">Edytuj / Usuń</span>
                 </th>
               </tr>
             </thead>
@@ -239,7 +293,10 @@ export default function UploadForm({ initialDocuments }: { initialDocuments: Doc
                   <td className="history-title">{doc.title}</td>
                   <td>{doc.chunks}</td>
                   <td>{formatAddedAt(doc.createdAt)}</td>
-                  <td>
+                  <td className="upload-actions">
+                    <button type="button" className="history-delete upload-edit" disabled={busy} onClick={() => void startEdit(doc)}>
+                      Edytuj
+                    </button>
                     <button type="button" className="history-delete" disabled={busy} onClick={() => void remove(doc)}>
                       Usuń
                     </button>

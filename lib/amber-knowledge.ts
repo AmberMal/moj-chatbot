@@ -34,6 +34,8 @@ export const KNOWLEDGE_MESSAGES = {
   deleteError: "Nie udało się usunąć dokumentu. Spróbuj ponownie za chwilę.",
   deleted: "Usunięto dokument.",
   notFound: "Nie znaleziono tego dokumentu.",
+  // 15.12 (rozbudowa): „Edytuj” – wczytanie dokumentu do formularza.
+  loadError: "Nie udało się wczytać dokumentu do edycji. Spróbuj ponownie za chwilę.",
   connection: "Brak połączenia z serwerem. Spróbuj ponownie.",
   // Lekcja 10, Warsztat 2: dokumenty dodaje tylko administrator (ADMIN_EMAILS); dokument z poleceniem dla AI – odrzucony.
   adminOnly: "Brak dostępu: dokumenty do bazy wiedzy może dodawać tylko administrator.",
@@ -75,6 +77,10 @@ export const OLD_VERSION_NOT_DELETED =
 
 export function replaceQuestion(title: string): string {
   return `W bazie wiedzy jest już dokument „${title}”. Zastąpić poprzednią wersję? Stare fragmenty zostaną usunięte, zostaną tylko nowe.`;
+}
+// 15.12: edycja ze zmienionym tytułem zapisuje NOWY dokument – stara wersja zostaje, dopóki jej nie usuniesz.
+export function renamedQuestion(oldTitle: string, newTitle: string): string {
+  return `Zmieniono tytuł z „${oldTitle}” na „${newTitle}”. Zapisać jako nowy dokument? Poprzedni dokument „${oldTitle}” zostanie na liście – możesz go potem usunąć.`;
 }
 export function deleteQuestion(title: string, count: number): string {
   return `Usunąć dokument „${title}” (${count} fragmentów) z bazy wiedzy? Tej operacji nie można cofnąć.`;
@@ -192,6 +198,8 @@ export type KnowledgeDb = {
   updateEmbedding(id: number, embedding: number[]): Promise<void>;
   listDocuments(): Promise<DocumentSummary[]>;
   findDocumentIdsByTitle(title: string): Promise<number[]>;
+  // 15.12 (rozbudowa, „Edytuj”): tytuł i fragmenty jednego WŁASNEGO dokumentu (po kolei) albo null.
+  getDocument(id: number): Promise<{ title: string; chunks: string[] } | null>;
 };
 export type Embedder = (values: string[]) => Promise<number[][]>;
 
@@ -206,7 +214,14 @@ export type KnowledgeStore = {
   hasTitle(title: string): Promise<boolean>;
   // Lekcja 7: false = nic nie usunięto (nie ma takiego dokumentu albo należy do innej osoby – RLS).
   deleteDocument(id: number): Promise<boolean | void>;
+  // 15.12: tekst dokumentu do edycji – fragmenty złożone z powrotem w akapity (oddzielone pustą linią).
+  getDocumentText(id: number): Promise<{ title: string; content: string } | null>;
 };
+
+// Edycja: fragmenty z podziału „akapity” składamy z powrotem pustą linią (dokument z „kawałków” może mieć powtórzenia).
+export function joinChunks(chunks: string[]): string {
+  return chunks.join("\n\n");
+}
 
 // Błąd z etapem – endpoint wybiera po nim komunikat dla użytkownika.
 export type KnowledgeErrorKind = "embedding-config" | "embedding" | "db" | "exists";
@@ -227,6 +242,10 @@ export function createKnowledgeStore(db: KnowledgeDb, embed: Embedder | null): K
       return (await db.findDocumentIdsByTitle(title)).length > 0;
     },
     deleteDocument: (id) => db.deleteDocument(id),
+    async getDocumentText(id) {
+      const doc = await db.getDocument(id);
+      return doc ? { title: doc.title, content: joinChunks(doc.chunks) } : null;
+    },
 
     async saveDocument(title, content, options = {}) {
       const onStage = options.onStage ?? (() => {});
@@ -372,6 +391,23 @@ export function createSupabaseKnowledgeDb(client: SupabaseClient): KnowledgeDb {
       if (error) throw dbError("szukanie po tytule", error);
       return ((data ?? []) as { id: unknown }[]).map((row) => Number(row.id));
     },
+    async getDocument(id) {
+      // Tylko własny dokument (właściciel z sesji) – RLS i tak pilnuje dostępu.
+      const owner = await requireOwner("odczyt dokumentu");
+      const { data: doc, error } = await client.from("documents").select("id, title").eq("user_id", owner).eq("id", id).maybeSingle();
+      if (error) throw dbError("odczyt dokumentu", error);
+      if (!doc) return null;
+      const { data: rows, error: chunksError } = await client
+        .from("chunks")
+        .select("content, chunk_index")
+        .eq("document_id", id)
+        .order("chunk_index", { ascending: true });
+      if (chunksError) throw dbError("odczyt fragmentów", chunksError);
+      return {
+        title: String((doc as { title: unknown }).title),
+        chunks: ((rows ?? []) as { content: unknown }[]).map((row) => String(row.content)),
+      };
+    },
   };
 }
 
@@ -416,8 +452,21 @@ export function createUploadApi(deps: {
         await deps.onSecurityEvent?.(session, "brak dostępu", "/api/upload GET bez uprawnień administratora");
         return json({ komunikat: KNOWLEDGE_MESSAGES.adminOnly }, 403);
       }
+      // 15.12: GET ?id=N – tekst jednego dokumentu do edycji (tylko administrator, tylko własny dokument).
+      const idParam = new URL(req.url).searchParams.get("id");
+      if (idParam !== null && !/^[1-9]\d{0,15}$/.test(idParam)) return json({ komunikat: KNOWLEDGE_MESSAGES.badRequest }, 400);
       const store = await deps.getStore();
       if (!store) return json({ komunikat: KNOWLEDGE_MESSAGES.notConfigured }, 503);
+      if (idParam !== null) {
+        try {
+          const doc = await store.getDocumentText(Number(idParam));
+          if (!doc) return json({ komunikat: KNOWLEDGE_MESSAGES.notFound }, 404);
+          return json({ tytul: doc.title, tresc: doc.content });
+        } catch (error) {
+          logError("GET dokument", error);
+          return json({ komunikat: KNOWLEDGE_MESSAGES.loadError }, 502);
+        }
+      }
       try {
         return json({ dokumenty: await store.listDocuments() });
       } catch (error) {

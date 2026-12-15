@@ -25,6 +25,8 @@ import {
   splitIntoFixedChunks,
   splitText,
   stageErrorMessage,
+  joinChunks,
+  renamedQuestion,
 } from "../lib/amber-knowledge.ts";
 
 let passed = 0;
@@ -155,6 +157,12 @@ function fakeDb({ failChunks = false, failDeleteIds = [], failList = false } = {
     },
     async findDocumentIdsByTitle(title) {
       return state.docs.filter((d) => d.title === title).map((d) => d.id);
+    },
+    async getDocument(id) {
+      const doc = state.docs.find((d) => d.id === id);
+      if (!doc) return null;
+      const chunks = state.chunks.filter((c) => c.document_id === id).sort((a, b) => a.chunk_index - b.chunk_index);
+      return { title: doc.title, chunks: chunks.map((c) => c.content) };
     },
   };
 }
@@ -385,6 +393,34 @@ const supa = readFileSync("lib/supabase.ts", "utf8");
 check("supabase: store z embedderem", supa.includes("getEmbedder("));
 const chat = readFileSync("app/chat.tsx", "utf8");
 check("czat: link Baza wiedzy", chat.includes('href="/upload"') && chat.includes("Baza wiedzy"));
+
+// --- 15.12 (rozbudowa): „Edytuj” – odczyt dokumentu i zapis poprawionej wersji ---
+{
+  const editDb = fakeDb();
+  const editApi = createUploadApi({ getSession: () => ({}), getStore: () => createKnowledgeStore(editDb, fakeEmbed()) });
+  await readEvents(await editApi.POST(req("POST", { tytul: "FAQ", tresc: "Akapit A\n\nAkapit B\n\nAkapit C" })));
+  const faqId = editDb.state.docs[0].id;
+  const getDoc = (q) => editApi.GET(new Request(`http://localhost/api/upload${q}`));
+  const rDoc = await getDoc(`?id=${faqId}`);
+  const bDoc = await rDoc.json();
+  check("Edytuj: GET ?id zwraca tytuł i tekst w akapitach", rDoc.status === 200 && bDoc.tytul === "FAQ" && bDoc.tresc === "Akapit A\n\nAkapit B\n\nAkapit C");
+  check("Edytuj: no-store", rDoc.headers.get("Cache-Control") === "no-store");
+  check("Edytuj: nieistniejący dokument – 404", (await getDoc("?id=999")).status === 404);
+  check("Edytuj: złe id – 400", (await getDoc("?id=abc")).status === 400 && (await getDoc("?id=0")).status === 400 && (await getDoc("?id=-1")).status === 400);
+  const evEdit = await readEvents(await editApi.POST(req("POST", { tytul: "FAQ", tresc: bDoc.tresc.replace("Akapit B", "Akapit B poprawiony"), zastap: true })));
+  check("Edytuj: zapis zastępuje – jeden dokument, nowa treść", evEdit.at(-1).typ === "gotowe" && editDb.state.docs.length === 1 && editDb.state.chunks.some((c) => c.content === "Akapit B poprawiony") && !editDb.state.chunks.some((c) => c.content === "Akapit B"));
+  check("Edytuj: lista bez ?id działa jak dotąd", (await (await getDoc("")).json()).dokumenty.length === 1);
+  let editTouched = false;
+  const noSessEdit = createUploadApi({ getSession: () => null, getStore: () => ((editTouched = true), createKnowledgeStore(fakeDb(), fakeEmbed())) });
+  check("Edytuj: bez sesji 401, baza nietknięta", (await noSessEdit.GET(new Request("http://localhost/api/upload?id=1"))).status === 401 && editTouched === false);
+  const notAdminEdit = createUploadApi({ getSession: () => ({}), isAdmin: () => false, getStore: () => ((editTouched = true), createKnowledgeStore(fakeDb(), fakeEmbed())) });
+  check("Edytuj: nie-administrator 403, baza nietknięta", (await notAdminEdit.GET(new Request("http://localhost/api/upload?id=1"))).status === 403 && editTouched === false);
+  check("Edytuj: składanie akapitów", joinChunks(["a", "b"]) === "a\n\nb");
+  check("Edytuj: pytanie przy zmianie tytułu mówi, że stary zostaje", renamedQuestion("A", "B").includes("zostanie na liście"));
+  check("formularz: przycisk Edytuj, Zapisz zmiany i Anuluj edycję", form.includes("Edytuj") && form.includes("Zapisz zmiany") && form.includes("Anuluj edycję") && form.includes("startEdit(doc)"));
+  check("formularz: edycja z tym samym tytułem = zastąpienie", form.includes("editing.title === check.title") && form.includes("replace = true"));
+  check("baza: odczyt tylko własnego dokumentu", knowledge.includes('requireOwner("odczyt dokumentu")'));
+}
 
 console.log(`\nWynik: ${passed} zaliczonych, ${failed} niezaliczonych.`);
 if (failed) process.exit(1);

@@ -877,6 +877,12 @@ h1 { margin: 0; font-size: 26px; }
 .upload-page .upload-table td:nth-child(3)::before { content: "dodano "; }
 .upload-page .upload-table td:last-child { grid-area: usun; padding-left: 12px; }
 .upload-page .upload-form input, .upload-page .upload-form textarea { background: var(--surface); }
+/* 15.12 (rozbudowa): „Edytuj” obok „Usuń”, przyciski formularza w jednym rzędzie, informacja o edycji */
+.upload-page .upload-table td.upload-actions { display: flex; gap: 6px; align-items: center; }
+.history-delete.upload-edit, .history-delete.upload-cancel { color: var(--ink); }
+.history-delete.upload-edit:hover:not(:disabled), .history-delete.upload-cancel:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-soft); }
+.upload-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.upload-form .upload-editing { padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); }
 
 /* Triage: pole i przycisk w białej karcie, każdy mail = beżowa podkarta z paskiem priorytetu */
 .triage-page:not(.missions-page) .triage-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
