@@ -1550,3 +1550,17 @@ html[data-theme="dark"] .landing-link, html[data-theme="dark"] .admin-back { bac
 .landing-nav, .admin-top { padding-right: 72px; }
 .chat > .toolbar { padding-right: 60px; }
 .rolka-page .theme-toggle, .rolka ~ .theme-toggle { display: none; }
+
+/* ==========================================================================
+   Lekcja 11, Warsztat 3 (Dla szybkich): kontrast w motywie ciemnym (sprawdzony: tekst ≥ 4,5:1).
+   Ciemnobursztynowe i ciemnoszare napisy z wcześniejszych lekcji → jaśniejsze odpowiedniki.
+   ========================================================================== */
+html[data-theme="dark"] .tool-label, html[data-theme="dark"] .step-limit, html[data-theme="dark"] .triage-details summary,
+html[data-theme="dark"] .pref-empty .pref-value, html[data-theme="dark"] .chip-add, html[data-theme="dark"] .step-count,
+html[data-theme="dark"] .triage-drop-hint, html[data-theme="dark"] .triage-drop-hint span:last-child { color: var(--link); }
+html[data-theme="dark"] .card-reason { color: var(--danger-ink); }
+html[data-theme="dark"] .auth-info { color: var(--ok); }
+html[data-theme="dark"] .card-error { background: var(--danger-soft); border-color: var(--danger-line); }
+html[data-theme="dark"] .state-loading { background: var(--surface-alt); color: var(--muted); }
+html[data-theme="dark"] .toolbar .logout-text:hover:not(:disabled) { color: var(--ink); }
+html[data-theme="dark"] .triage-failed { border-color: var(--danger-line); }
