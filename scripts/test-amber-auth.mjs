@@ -119,7 +119,7 @@ console.log("\n=== 5. Standard: wylogowanie i „Wstecz” ===");
 const chatFile = read("app/chat.tsx");
 const logout = chatFile.slice(chatFile.indexOf("async function handleLogout"), chatFile.indexOf("async function handleLogout") + 700);
 check("Wyloguj: czyści rozmowę, analizy i powitanie przed wylogowaniem", ["setMessages([])", "setAnalyses([])", "setGreeting(null)"].every((t) => logout.includes(t)) && logout.indexOf("setMessages([])") < logout.indexOf("signOut()"));
-check("Wyloguj: pełne przejście location.replace(\"/login\")", logout.includes('window.location.replace("/login")'));
+check("Wyloguj: pełne przejście na stronę główną location.replace(\"/\")", logout.includes('window.location.replace("/")'));
 check("Strażnik „Wstecz” w layout (pageshow + persisted → reload)", read("app/layout.tsx").includes("<BackForwardGuard />") &&
   read("app/back-forward-guard.tsx").includes("event.persisted") && read("app/back-forward-guard.tsx").includes("window.location.reload()"));
 

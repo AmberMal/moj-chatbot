@@ -415,7 +415,8 @@ export default function Chat({
   }
 
   // Lekcja 7: wylogowanie z Supabase (usuwa ciasteczka sesji), potem strona logowania.
-  // Standard: najpierw czyścimy ekran (rozmowa, analizy, powitanie z profilu), potem pełne przejście na /login –
+  // 15.12: po wylogowaniu – strona główna (strona powitalna z lekcji 11), nie formularz logowania.
+  // Standard: najpierw czyścimy ekran (rozmowa, analizy, powitanie z profilu), potem pełne przejście –
   // pamięć strony i podręczna pamięć routera znikają, a „Wstecz” nie wraca do czatu (location.replace).
   async function handleLogout() {
     stop();
@@ -426,7 +427,7 @@ export default function Chat({
     try {
       await createSupabaseBrowserClient()?.auth.signOut();
     } finally {
-      window.location.replace("/login");
+      window.location.replace("/");
     }
   }
 
