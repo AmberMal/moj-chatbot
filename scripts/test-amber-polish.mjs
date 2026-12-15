@@ -26,7 +26,7 @@ check("Gruba czcionka logo w obrazkach (plik w projekcie + licencja), podgląd i
   ["app/opengraph-image.tsx", "app/icon.tsx", "app/apple-icon.tsx"].every((f) => read(f).includes("fonts: await ogFonts()") && read(f).includes("LOGO_FONT")));
 
 console.log("\n=== 1b. Dla szybkich: wykończenie w stylu Amber ===");
-check("Ikony z granatową obwódką (kolory strony powitalnej)", read("app/icon.tsx").includes("solid ${BRAND_NAVY}") && read("app/apple-icon.tsx").includes("solid ${BRAND_NAVY}"));
+check("Ikony: żółty kwadrat z grubym A, bez obwódki (decyzja właścicielki 15.12)", read("app/icon.tsx").includes("background: BRAND_YELLOW") && !read("app/icon.tsx").includes("BRAND_NAVY") && !read("app/apple-icon.tsx").includes("BRAND_NAVY"));
 check("Podgląd linku: hasło + przykładowa rozmowa (pytanie i odpowiedź jak na stronie powitalnej)", og.includes("{PRODUCT_SLOGAN}") && og.includes("{EXAMPLE_QUESTION}") && og.includes("{EXAMPLE_ANSWER}") && og.includes("PRZYKŁAD"));
 check("Motyw ciemny: ciemnobursztynowe napisy z wcześniejszych lekcji mają jaśniejsze odpowiedniki", /html\[data-theme="dark"\] \.tool-label[\s\S]*color: var\(--link\)/.test(read("app/globals.css")) && read("app/globals.css").includes('html[data-theme="dark"] .card-error'));
 
