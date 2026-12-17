@@ -1570,3 +1570,44 @@ html[data-theme="dark"] .card-error { background: var(--danger-soft); border-col
 html[data-theme="dark"] .state-loading { background: var(--surface-alt); color: var(--muted); }
 html[data-theme="dark"] .toolbar .logout-text:hover:not(:disabled) { color: var(--ink); }
 html[data-theme="dark"] .triage-failed { border-color: var(--danger-line); }
+
+/* 17.12 – telefon, wariant B: dolny pasek (Czat, Historia, Profil, Więcej), pole wiadomości w jednym rzędzie.
+   Na szerokim ekranie bez zmian: pasek i lista „Więcej” ukryte, przyciski z napisami. */
+.mobile-tabbar, .mobile-more { display: none; }
+.composer .btn-icon { display: none; }
+@media (max-width: 700px) {
+  body:has(.mobile-tabbar) .brand-tagline { display: none; }
+  .toolbar .toolbar-nav, .toolbar .logout-exit, .toolbar .user-text { display: none; }
+  .toolbar { justify-content: flex-start; }
+  .chat:has(.mobile-tabbar) { padding-bottom: 84px; }
+  .composer .desktop-only { display: none; }
+  .composer { flex-wrap: nowrap; align-items: center; gap: 6px; padding: 8px; bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .composer input[type="text"] { flex: 1 1 auto; order: 0; min-height: 44px; }
+  .composer button { flex: 0 0 44px; min-height: 44px; padding: 0; font-size: 20px; }
+  .composer button.stop { flex: 0 0 auto; padding: 0 12px; font-size: 14px; }
+  .composer .btn-text { display: none; }
+  .composer .btn-icon { display: inline; }
+  .mobile-tabbar {
+    display: flex; justify-content: space-around; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  .mobile-tabbar a, .mobile-tabbar button {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px;
+    background: none; border: 0; color: var(--ink); font: inherit; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer;
+  }
+  .mobile-tabbar button:disabled { opacity: 0.45; }
+  .mobile-tabbar .tab-icon { font-size: 20px; line-height: 1.1; filter: grayscale(1); }
+  .mobile-more {
+    display: flex; flex-direction: column; position: fixed; left: 10px; right: 10px; z-index: 21;
+    bottom: calc(66px + env(safe-area-inset-bottom)); max-height: 70vh; overflow: auto;
+    padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+  }
+  .mobile-more a, .mobile-more button {
+    padding: 12px 14px; border: 0; border-radius: 10px; background: none; color: var(--ink);
+    font: inherit; font-size: 16px; text-align: left; text-decoration: none; cursor: pointer;
+  }
+  .mobile-more a:hover, .mobile-more button:hover:not(:disabled) { background: var(--accent-soft); }
+  .mobile-more button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .mobile-more .mobile-more-exit { border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; }
+}

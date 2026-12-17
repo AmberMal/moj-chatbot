@@ -106,6 +106,17 @@ check("/briefings: czas ze strefą", page.includes("formatBriefingTime(r.created
 const supa = read("lib/supabase.ts");
 check("listBriefings: tylko briefings, od najnowszych, najwyżej 20", /export async function listBriefings[\s\S]*from\("briefings"\)[\s\S]*order\("created_at", \{ ascending: false \}\)[\s\S]*Math\.min\(Math\.max\(limit, 1\), 20\)/.test(supa));
 check("Menu czatu: link Briefingi tylko dla administratora", /\{isAdmin && \(\s*<Link href="\/briefings"[\s\S]{0,160}Briefingi/.test(read("app/chat.tsx")));
+// 17.12 (telefon, wariant B): dolny pasek i lista „Więcej” – pozycje administratora tylko przy isAdmin.
+{
+  const chatSrc = read("app/chat.tsx");
+  const more = chatSrc.slice(chatSrc.indexOf('className="mobile-more"'), chatSrc.indexOf("Wyloguj", chatSrc.indexOf('className="mobile-more"')));
+  check("Telefon: dolny pasek Czat, Historia, Profil, Więcej", chatSrc.includes('className="mobile-tabbar"') && ["Czat", "Historia", "Profil", "Więcej"].every((t) => chatSrc.includes(t)));
+  for (const [href, label] of [["/upload", "Baza wiedzy"], ["/admin/dashboard", "Panel"], ["/briefings", "Briefingi"]]) {
+    check(`Telefon: „${label}” w „Więcej” tylko dla administratora`, new RegExp(`\\{isAdmin && \\(\\s*<Link href="${href.replace(/\//g, "\\/")}"`).test(more));
+  }
+  const css = read("app/globals.css");
+  check("Telefon: pasek ukryty na szerokim ekranie, widoczny do 700 px", css.includes(".mobile-tabbar, .mobile-more { display: none; }") && /@media \(max-width: 700px\)[\s\S]*\.mobile-tabbar \{\s*display: flex/.test(css));
+}
 check("AGENTS.md: /briefings tylko dla administratora", read("AGENTS.md").includes("stronę /briefings (odczyt) widzi TYLKO administrator"));
 check("package.json: webhook:test", JSON.parse(read("package.json")).scripts["webhook:test"] === "node scripts/webhook-test.mjs");
 const script = read("scripts/webhook-test.mjs");

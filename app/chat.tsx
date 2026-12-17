@@ -143,6 +143,8 @@ export default function Chat({
 }) {
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
+  // 17.12 (telefon, wariant B): lista „Więcej” w dolnym pasku – otwarta albo zamknięta.
+  const [moreOpen, setMoreOpen] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Etap 4: trwa prośba o obraz wysłana przyciskiem „Wygeneruj obraz”.
@@ -518,6 +520,63 @@ export default function Chat({
           </Link>
         )}
         </nav>
+        {/* 17.12 (telefon, wariant B): dolny pasek – Czat, Historia, Profil, Więcej. Na szerokim ekranie ukryty (CSS),
+            tam zostaje menu powyżej. Pozycje administratora w „Więcej” – tylko gdy isAdmin (sprawdzane na serwerze). */}
+        <nav className="mobile-tabbar" aria-label="Menu na telefonie">
+          <button type="button" disabled={isLocked} onClick={() => { setMoreOpen(false); handleNewConversation(); }}>
+            <span className="tab-icon" aria-hidden="true">💬</span>
+            Czat
+          </button>
+          <Link href={HISTORY_PAGE} onClick={() => setMoreOpen(false)}>
+            <span className="tab-icon" aria-hidden="true">🕘</span>
+            Historia
+          </Link>
+          <Link href={PROFILE_PAGE} onClick={() => setMoreOpen(false)}>
+            <span className="tab-icon" aria-hidden="true">👤</span>
+            Profil
+          </Link>
+          <button type="button" aria-expanded={moreOpen} aria-controls="mobile-more" onClick={() => setMoreOpen((open) => !open)}>
+            <span className="tab-icon" aria-hidden="true">{moreOpen ? "✕" : "⋯"}</span>
+            Więcej
+          </button>
+        </nav>
+        {moreOpen && (
+          <div id="mobile-more" className="mobile-more">
+            {isAdmin && (
+              <Link href="/upload" onClick={() => setMoreOpen(false)}>
+                📚 Baza wiedzy
+              </Link>
+            )}
+            {isAdmin && (
+              <Link href="/admin/dashboard" onClick={() => setMoreOpen(false)}>
+                🛡️ Panel
+              </Link>
+            )}
+            {isAdmin && (
+              <Link href="/briefings" onClick={() => setMoreOpen(false)}>
+                📰 Briefingi
+              </Link>
+            )}
+            <Link href="/dashboard" onClick={() => setMoreOpen(false)}>
+              🧭 Dashboard podróży
+            </Link>
+            <Link href="/email-triage" onClick={() => setMoreOpen(false)}>
+              📨 Triage
+            </Link>
+            <Link href="/misje" onClick={() => setMoreOpen(false)}>
+              🎯 Misje
+            </Link>
+            <button type="button" disabled={!canGenerate} onClick={() => { setMoreOpen(false); handleGenerateImage(); }}>
+              🖼️ {isGenerating ? "Generuję…" : "Wygeneruj obraz z wpisanego tekstu"}
+            </button>
+            <button type="button" disabled={!canAnalyze} onClick={() => { setMoreOpen(false); void handleAnalyze(); }}>
+              🧾 {isAnalyzing ? "Analizuję…" : "Analiza JSON wpisanego tekstu"}
+            </button>
+            <button type="button" className="mobile-more-exit" onClick={() => { setMoreOpen(false); void handleLogout(); }}>
+              ⏻ Wyloguj
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="messages" aria-label="Rozmowa" aria-live="polite">
@@ -719,9 +778,12 @@ export default function Chat({
           type="button"
           className="secondary"
           disabled={isLocked}
+          aria-label="Dodaj zdjęcie"
           onClick={() => fileInputRef.current?.click()}
         >
-          Dodaj zdjęcie
+          {/* 17.12: na telefonie sama ikona spinacza (CSS), na komputerze napis */}
+          <span className="btn-icon" aria-hidden="true">📎</span>
+          <span className="btn-text">Dodaj zdjęcie</span>
         </button>
         <input
           type="text"
@@ -731,8 +793,9 @@ export default function Chat({
           maxLength={MAX_MESSAGE_CHARS}
           onChange={(event) => setInput(event.target.value)}
         />
-        <button type="submit" disabled={!canSend}>
-          {isBusy ? "Czekaj…" : "Wyślij"}
+        <button type="submit" className="composer-send" disabled={!canSend} aria-label={isBusy ? "Czekaj" : "Wyślij"}>
+          <span className="btn-icon" aria-hidden="true">{isBusy ? "…" : "➤"}</span>
+          <span className="btn-text">{isBusy ? "Czekaj…" : "Wyślij"}</span>
         </button>
         {/* Lekcja 4, Warsztat 2 (Fast): Stop – tylko gdy agent wykonuje zadanie. */}
         {canStop(status) && (
@@ -740,10 +803,10 @@ export default function Chat({
             Stop
           </button>
         )}
-        <button type="button" className="secondary" disabled={!canGenerate} onClick={handleGenerateImage}>
+        <button type="button" className="secondary desktop-only" disabled={!canGenerate} onClick={handleGenerateImage}>
           {isGenerating ? "Generuję…" : "Wygeneruj obraz"}
         </button>
-        <button type="button" className="secondary" disabled={!canAnalyze} onClick={handleAnalyze}>
+        <button type="button" className="secondary desktop-only" disabled={!canAnalyze} onClick={handleAnalyze}>
           {isAnalyzing ? "Analizuję…" : "Analiza JSON"}
         </button>
       </form>
