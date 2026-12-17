@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../lib/auth";
-import { loginUrl } from "../../lib/amber-auth-redirect";
+import { adminForPage } from "../admin/admin-access";
 import { formatBriefingTime } from "../../lib/amber-briefing";
 import { briefingPreview, contentLines } from "../../lib/amber-briefing-view";
 import { listBriefings, type BriefingRow } from "../../lib/supabase";
 
 // Lekcja 9, Warsztat 3: wszystko, co agent zrobił sam (briefingi z harmonogramu, ręczne, reakcje na webhook).
-// Wpisy są WSPÓLNE – każda zalogowana osoba widzi to samo. Najpierw sesja (bez niej – strona logowania),
-// dopiero potem serwer czyta tabelę briefings połączeniem z kluczem secret (wyjątek opisany w AGENTS.md).
+// 17.12 (poprawka bezpieczeństwa): wpisy mogą zawierać dane klientów (np. skargi z webhooka), a rejestracja jest
+// otwarta (lekcja 11) – dlatego TYLKO administrator. Najpierw zalogowana osoba (bez niej – strona logowania), potem
+// ADMIN_EMAILS na serwerze (adminForPage, jak panel /admin); dopiero wtedy serwer czyta tabelę briefings kluczem secret
+// (wyjątek opisany w AGENTS.md). Inne konto: „Brak dostępu” + ślad w security_events.
 // Karta: nagłówek + krótki podgląd; kliknięcie w kartę rozwija pełną treść (<details>, bez JavaScriptu).
 export const dynamic = "force-dynamic";
 
@@ -16,8 +16,20 @@ const TRIGGER_LABELS: Record<string, string> = { cron: "⏰ harmonogram", "ręcz
 const statusClass = (s: string) => (s === "ok" ? "ok" : s === "błąd" ? "error" : "partial");
 
 export default async function BriefingsPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect(loginUrl("/briefings"));
+  const { admin } = await adminForPage("/briefings");
+  if (!admin) {
+    return (
+      <main className="chat history-page briefings-page">
+        <div className="toolbar">
+          <Link href="/" className="logout logout-text">
+            ← Wróć do czatu
+          </Link>
+        </div>
+        <h1>Briefingi</h1>
+        <p className="error" role="alert">Brak dostępu. Briefingi widzi tylko administrator.</p>
+      </main>
+    );
+  }
 
   let rows: BriefingRow[] = [];
   let problem: string | null = null;
@@ -37,7 +49,7 @@ export default async function BriefingsPage() {
         </Link>
       </div>
       <h1>Briefingi</h1>
-      <p className="briefings-note">Wszystko, co agent zrobił sam – 20 ostatnich wpisów, wspólne dla wszystkich zalogowanych.</p>
+      <p className="briefings-note">Wszystko, co agent zrobił sam – 20 ostatnich wpisów. Widoczne tylko dla administratora.</p>
       {problem && (
         <p className="error" role="alert">
           {problem}

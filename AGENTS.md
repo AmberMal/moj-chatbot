@@ -10,7 +10,7 @@
 - proxy.ts nie przenosi endpointów /api/ na stronę logowania – endpoint sam zwraca 401.
 
 ## Świadome wyjątki (lekcja 9)
-1. **Tabela briefings korzysta z klucza secret** (lib/supabase.ts → getSupabase / insertBriefing). Briefing tworzy automat bez zalogowanej osoby; tabela ma RLS bez polityk, więc czyta ją i zapisuje wyłącznie serwer. Rozmów, wiadomości i profili nadal nie czytamy tym połączeniem.
+1. **Tabela briefings korzysta z klucza secret** (lib/supabase.ts → getSupabase / insertBriefing). Briefing tworzy automat bez zalogowanej osoby; tabela ma RLS bez polityk, więc czyta ją i zapisuje wyłącznie serwer. Rozmów, wiadomości i profili nadal nie czytamy tym połączeniem. Od 17.12 stronę /briefings (odczyt) widzi TYLKO administrator (ADMIN_EMAILS, app/admin/admin-access.ts) – wpisy mogą zawierać dane klientów, a rejestracja jest otwarta.
 2. **Endpointy dla automatu (cron, webhook) sprawdzają sekret zamiast zalogowanej osoby**: nagłówek `Authorization: Bearer <sekret>` (CRON_SECRET, WEBHOOK_SECRET). Brak albo zły sekret → 401, zanim cokolwiek się uruchomi.
 
 ## Świadome wyjątki (lekcja 10)

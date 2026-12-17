@@ -510,11 +510,13 @@ export default function Chat({
           <span className="nav-icon" aria-hidden="true">🎯</span>
           Misje
         </Link>
-        {/* Lekcja 9, Warsztat 3: briefingi i reakcje agenta (wspólne) */}
-        <Link href="/briefings" className="logout">
-          <span className="nav-icon" aria-hidden="true">📰</span>
-          Briefingi
-        </Link>
+        {/* Lekcja 9, Warsztat 3: briefingi i reakcje agenta. 17.12: tylko dla administratora (mogą zawierać dane klientów). */}
+        {isAdmin && (
+          <Link href="/briefings" className="logout">
+            <span className="nav-icon" aria-hidden="true">📰</span>
+            Briefingi
+          </Link>
+        )}
         </nav>
       </div>
 
