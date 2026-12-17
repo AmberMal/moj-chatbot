@@ -333,6 +333,10 @@ console.log("\n=== 6. mode=chat: źródła, aktualnyCzas, sprawdzObszar, limit k
   check("Pomiar: wyszukiwanieMs i modelMs to liczby ≥ 0", Number.isInteger(stats?.wyszukiwanieMs) && stats.wyszukiwanieMs >= 0 && Number.isInteger(stats?.modelMs) && stats.modelMs >= 0, JSON.stringify(stats));
   check("Pomiar: opis „w tym” (części nie muszą sumować się do całości)", formatAgentStats({ stats: { kroki: 2, narzedzia: 1, czasMs: 21100, wyszukiwanieMs: 1200, modelMs: 19000 } }) === "Kroki modelu: 2 · Wywołania narzędzi: 1 · Czas łącznie: 21,1 s (w tym wyszukiwanie: 1,2 s, praca modelu: 19,0 s)");
   check("Pomiar: starsze odpowiedzi (bez części) – sam czas łączny", formatAgentStats({ stats: { kroki: 1, narzedzia: 0, czasMs: 8400 } }) === "Kroki modelu: 1 · Wywołania narzędzi: 0 · Czas łącznie: 8,4 s");
+  // Wolny model (czekanie na pierwszy znak) liczy się do pracy modelu – w teście na żywo to była prawie cała odpowiedź.
+  const slow = new MockLanguageModelV4({ doStream: async () => { await new Promise((r) => setTimeout(r, 300)); return { stream: streamOf([{ type: "response-metadata", id: "r", modelId: "m", timestamp: new Date(0) }, ...textChunks("OK"), stop]) }; } });
+  const slowRes = await readChat(await handler({ model: slow }).handle(request({ mode: "chat", messages: [user("u1", "Test")] })));
+  check("Pomiar: czekanie na model liczy się do pracy modelu (≥ 0,25 s)", slowRes.stats?.modelMs >= 250, JSON.stringify(slowRes.stats));
   const broken = new MockLanguageModelV4({ doStream: async () => { throw new Error("awaria"); } });
   const bad = await readChat(await handler({ model: broken }).handle(request({ mode: "chat", messages: [user("u1", QUESTION)] })));
   check("Błąd modelu: etapy nie zostają w wiadomości", !bad.message.parts.some((p) => p.type.startsWith("data-")));

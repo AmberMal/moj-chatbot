@@ -246,8 +246,9 @@ export function withToolGuards(
 
 // Liczniki pod odpowiedzią (tylko do wyświetlenia – NIE są podpisywane; przeglądarka usuwa je z historii).
 // 17.12: wyszukiwanieMs – czas narzędzi wyszukujących (baza wiedzy, internet, Wikipedia), mierzony od gotowych
-// argumentów do wyniku; modelMs – czas kroków modelu bez czasu wszystkich narzędzi. Narzędzia mogą działać
-// równolegle, a część czasu to przygotowanie i zapis – suma etapów NIE musi równać się czasMs.
+// argumentów do wyniku; modelMs – czas pracy z modelem (od pierwszego zapytania do modelu do końca jego odpowiedzi,
+// RAZEM z czekaniem na pierwszy znak) bez czasu wszystkich narzędzi. Narzędzia mogą działać równolegle, a część
+// czasu to sprawdzenie zapytania, filtr i zapis – suma etapów NIE musi równać się czasMs.
 export type AgentStats = { kroki: number; narzedzia: number; czasMs: number; wyszukiwanieMs?: number; modelMs?: number };
 
 // 17.12: etap pracy na żywo (część „data-etap”, transient – bez zapisu w historii). Tylko klucz z tej stałej
@@ -830,8 +831,9 @@ function streamChat({
       const toolStartedAt = new Map<string, number>();
       let toolsMs = 0;
       let searchMs = 0;
-      let stepStartedAt = 0;
-      let stepsMs = 0;
+      // Pętla strumienia = cała praca z modelem (czekanie na odpowiedź modelu + pisanie + narzędzia).
+      let loopStartedAt = 0;
+      let loopMs = 0;
       const toolDone = (toolCallId: string) => {
         const started = toolStartedAt.get(toolCallId);
         if (started === undefined) return;
@@ -842,6 +844,8 @@ function streamChat({
       };
       const openTexts = new Set<string>();
 
+      loopStartedAt = Date.now();
+      sendStage("model");
       for await (const chunk of result.toUIMessageStream<AgentUIMessage>({
         sendSources: true,
         sendReasoning: false,
@@ -894,6 +898,8 @@ function streamChat({
           case "tool-output-available":
             if (!allowedCalls.has(chunk.toolCallId)) break;
             toolDone(chunk.toolCallId);
+            // Po wyniku narzędzia model od razu dostaje go z powrotem – etap „Przygotowuję odpowiedź…”.
+            sendStage("model");
             send(chunk);
             results.push({
               step: stepCount,
@@ -913,6 +919,8 @@ function streamChat({
           case "tool-output-error":
             if (!allowedCalls.has(chunk.toolCallId)) break;
             toolDone(chunk.toolCallId);
+            // Po wyniku narzędzia model od razu dostaje go z powrotem – etap „Przygotowuję odpowiedź…”.
+            sendStage("model");
             send(chunk);
             results.push({ step: stepCount, name: callNames.get(chunk.toolCallId) ?? "", input: callInputs.get(chunk.toolCallId), kind: "error" });
             break;
@@ -922,7 +930,6 @@ function streamChat({
             break;
           case "start-step":
             modelSteps++;
-            stepStartedAt = Date.now();
             sendStage("model");
             send(chunk);
             break;
@@ -954,14 +961,13 @@ function streamChat({
             break;
         }
         if (chunk.type === "finish-step") {
-          if (stepStartedAt) stepsMs += Date.now() - stepStartedAt;
-          stepStartedAt = 0;
           done.push(step);
           step = newStep();
           stepCount++;
         }
       }
       done.push(step);
+      loopMs = Date.now() - loopStartedAt;
       clearTimeout(taskTimer);
       // Przekroczony limit 60 s (a nie zamknięcie karty przez klienta).
       const timedOut = taskController.signal.aborted && !req.signal.aborted;
@@ -1067,7 +1073,7 @@ function streamChat({
         narzedzia: guard.executed,
         czasMs: elapsed(),
         wyszukiwanieMs: searchMs,
-        modelMs: Math.max(0, stepsMs - toolsMs),
+        modelMs: Math.max(0, loopMs - toolsMs),
       };
 
       // Lekcja 5, Warsztat 2: zapis w bazie – raz, po zakończeniu odpowiedzi (nie każdy kawałek strumienia).
