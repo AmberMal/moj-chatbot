@@ -245,7 +245,36 @@ export function withToolGuards(
 }
 
 // Liczniki pod odpowiedzią (tylko do wyświetlenia – NIE są podpisywane; przeglądarka usuwa je z historii).
-export type AgentStats = { kroki: number; narzedzia: number; czasMs: number };
+// 17.12: wyszukiwanieMs – czas narzędzi wyszukujących (baza wiedzy, internet, Wikipedia), mierzony od gotowych
+// argumentów do wyniku; modelMs – czas kroków modelu bez czasu wszystkich narzędzi. Narzędzia mogą działać
+// równolegle, a część czasu to przygotowanie i zapis – suma etapów NIE musi równać się czasMs.
+export type AgentStats = { kroki: number; narzedzia: number; czasMs: number; wyszukiwanieMs?: number; modelMs?: number };
+
+// 17.12: etap pracy na żywo (część „data-etap”, transient – bez zapisu w historii). Tylko klucz z tej stałej
+// listy – NIGDY treść pytania, argumenty narzędzi ani fragmenty odpowiedzi (odpowiedź przechodzi przez filtr).
+// Te same klucze (z napisami) są w lib/amber-chat-client.ts – AGENT_STAGE_LABELS.
+export const AGENT_STAGE_KEYS = ["model", "wiedza", "internet", "urzadzenie", "obszar", "profil", "obraz", "narzedzie", "sprawdzanie"] as const;
+export type AgentStage = (typeof AGENT_STAGE_KEYS)[number];
+export const SEARCH_TOOL_NAMES = ["searchKnowledge", "web_search", "wikipedia"] as const;
+export function stageForTool(name: string): AgentStage {
+  switch (name) {
+    case "searchKnowledge":
+      return "wiedza";
+    case "web_search":
+    case "wikipedia":
+      return "internet";
+    case "informacjeOUrzadzeniu":
+      return "urzadzenie";
+    case "sprawdzObszar":
+      return "obszar";
+    case "zapiszProfil":
+      return "profil";
+    case "generujObraz":
+      return "obraz";
+    default:
+      return "narzedzie";
+  }
+}
 
 const MAX_STREAM_SOURCES = 6;
 
@@ -790,6 +819,27 @@ function streamChat({
       let hadError = false;
       let finishReason: string | undefined;
       let modelSteps = 0; // Standard: liczba wywołań modelu (rozpoczętych kroków)
+      // 17.12: etap pracy – wysyłany OD RAZU (poza buforem `pending`), tylko klucz ze stałej listy, bez powtórzeń.
+      let lastStage: AgentStage | null = null;
+      const sendStage = (etap: AgentStage) => {
+        if (etap === lastStage || req.signal.aborted) return;
+        lastStage = etap;
+        writer.write({ type: "data-etap", data: { etap }, transient: true });
+      };
+      // 17.12: pomiar czasu – narzędzia (od gotowych argumentów do wyniku) i kroki modelu.
+      const toolStartedAt = new Map<string, number>();
+      let toolsMs = 0;
+      let searchMs = 0;
+      let stepStartedAt = 0;
+      let stepsMs = 0;
+      const toolDone = (toolCallId: string) => {
+        const started = toolStartedAt.get(toolCallId);
+        if (started === undefined) return;
+        toolStartedAt.delete(toolCallId);
+        const ms = Date.now() - started;
+        toolsMs += ms;
+        if ((SEARCH_TOOL_NAMES as readonly string[]).includes(callNames.get(toolCallId) ?? "")) searchMs += ms;
+      };
       const openTexts = new Set<string>();
 
       for await (const chunk of result.toUIMessageStream<AgentUIMessage>({
@@ -830,7 +880,12 @@ function streamChat({
               callNames.set(chunk.toolCallId, chunk.toolName);
               step.toolNames.push(chunk.toolName);
             }
-            if (chunk.type === "tool-input-available") callInputs.set(chunk.toolCallId, chunk.input);
+            // Etap narzędzia – przy pierwszej części wywołania (start albo od razu gotowe argumenty).
+            if (chunk.type !== "tool-input-error") sendStage(stageForTool(chunk.toolName));
+            if (chunk.type === "tool-input-available") {
+              callInputs.set(chunk.toolCallId, chunk.input);
+              toolStartedAt.set(chunk.toolCallId, Date.now());
+            }
             if (chunk.type === "tool-input-error") {
               results.push({ step: stepCount, name: chunk.toolName, input: chunk.input, kind: "inputError" });
             }
@@ -838,6 +893,7 @@ function streamChat({
             break;
           case "tool-output-available":
             if (!allowedCalls.has(chunk.toolCallId)) break;
+            toolDone(chunk.toolCallId);
             send(chunk);
             results.push({
               step: stepCount,
@@ -856,6 +912,7 @@ function streamChat({
             break;
           case "tool-output-error":
             if (!allowedCalls.has(chunk.toolCallId)) break;
+            toolDone(chunk.toolCallId);
             send(chunk);
             results.push({ step: stepCount, name: callNames.get(chunk.toolCallId) ?? "", input: callInputs.get(chunk.toolCallId), kind: "error" });
             break;
@@ -865,6 +922,8 @@ function streamChat({
             break;
           case "start-step":
             modelSteps++;
+            stepStartedAt = Date.now();
+            sendStage("model");
             send(chunk);
             break;
           case "text-end":
@@ -895,6 +954,8 @@ function streamChat({
             break;
         }
         if (chunk.type === "finish-step") {
+          if (stepStartedAt) stepsMs += Date.now() - stepStartedAt;
+          stepStartedAt = 0;
           done.push(step);
           step = newStep();
           stepCount++;
@@ -971,6 +1032,7 @@ function streamChat({
         log(`[Amber] /api/agent – ${stepLimitMessage(stepLimit)} (podsumowanie: ${results.length} wyników).`);
       }
       // Lekcja 10, Warsztat 2 (filtr wyjścia): cała odpowiedź sprawdzona, zanim cokolwiek trafi do przeglądarki i bazy.
+      sendStage("sprawdzanie");
       const outputCheck = deps.outputFilter ? deps.outputFilter(replyText, "chat") : { ok: true };
       const blocked = !outputCheck.ok;
       if (blocked) {
@@ -1000,7 +1062,13 @@ function streamChat({
         [...turns, { role: "assistant", text: replyText }],
         { sources, fetchedAt, tools, model },
       );
-      const stats: AgentStats = { kroki: modelSteps, narzedzia: guard.executed, czasMs: elapsed() };
+      const stats: AgentStats = {
+        kroki: modelSteps,
+        narzedzia: guard.executed,
+        czasMs: elapsed(),
+        wyszukiwanieMs: searchMs,
+        modelMs: Math.max(0, stepsMs - toolsMs),
+      };
 
       // Lekcja 5, Warsztat 2: zapis w bazie – raz, po zakończeniu odpowiedzi (nie każdy kawałek strumienia).
       // Błąd bazy nie psuje odpowiedzi: klient ją dostaje, szczegóły tylko w logu serwera.
@@ -1058,7 +1126,7 @@ function streamChat({
       if (tools.length > 0) log(`[Amber] /api/agent – użyte narzędzia: ${tools.join(", ")}`);
       if (knowledge.length > 0) log(`[Amber] /api/agent – źródła z bazy wiedzy: ${knowledge.map((k) => `${k.tytul} ${k.procent}%`).join(" | ")}`);
       if (askedAboutImage) log(`[Amber] /api/agent – zdjęcie przeanalizował model: ${model || "(brak w odpowiedzi API)"}`);
-      log(`[Amber] /api/agent – kroki modelu: ${stats.kroki}, wywołania narzędzi: ${stats.narzedzia}, czas: ${stats.czasMs} ms`);
+      log(`[Amber] /api/agent – kroki modelu: ${stats.kroki}, wywołania narzędzi: ${stats.narzedzia}, czas: ${stats.czasMs} ms (wyszukiwanie: ${stats.wyszukiwanieMs} ms, model: ${stats.modelMs} ms)`);
 
       if (blocked) {
         // Zamiast odpowiedzi (tekst, części narzędzi, źródła) – tylko komunikat. Niedozwolony tekst nie trafia na ekran.

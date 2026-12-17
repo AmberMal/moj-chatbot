@@ -43,6 +43,9 @@ import {
   readConversationId,
   readLatestConversation,
   readProfileResponse,
+  readAgentStage,
+  AGENT_STAGE_LABELS,
+  type AgentStageKey,
   type AnalysisResult,
 } from "@/lib/amber-chat-client";
 
@@ -145,6 +148,8 @@ export default function Chat({
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
   // 17.12 (telefon, wariant B): lista „Więcej” w dolnym pasku – otwarta albo zamknięta.
   const [moreOpen, setMoreOpen] = useState(false);
+  // 17.12: etap pracy Amber na żywo (tylko klucz ze stałej listy; nie trafia do historii rozmowy).
+  const [stage, setStage] = useState<AgentStageKey | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Etap 4: trwa prośba o obraz wysłana przyciskiem „Wygeneruj obraz”.
@@ -172,6 +177,11 @@ export default function Chat({
   // useChat wysyła historię rozmowy do /api/agent (mode=chat) i odbiera odpowiedź strumieniowo.
   const { messages, sendMessage, status, error, clearError, stop, setMessages } = useChat({
     transport,
+    // 17.12: „data-etap” (transient) – tylko pokazujemy etap; nic nie zapisujemy w wiadomościach.
+    onData: (part) => {
+      const next = readAgentStage(part);
+      if (next) setStage(next);
+    },
     onFinish: ({ message, messages: all, finishReason, isError, isAbort }) => {
       // Lekcja 5: serwer zapisał wiadomości w bazie – kolejne trafią do tej samej rozmowy.
       const savedId = readConversationId(message.metadata);
@@ -271,6 +281,10 @@ export default function Chat({
   const sendChat = (message: Parameters<typeof sendMessage>[0]) =>
     sendMessage(message, { body: { conversationId: conversationIdRef.current } });
   const isBusy = status === "submitted" || status === "streaming";
+  // 17.12: po zakończeniu, błędzie albo przerwaniu (Stop) etap znika – zostaje tylko odpowiedź albo komunikat.
+  useEffect(() => {
+    if (!isBusy) setStage(null);
+  }, [isBusy]);
   const isGenerating = imageRequestPending && isBusy;
   // „Model pisze…” – od wysłania aż do pojawienia się pierwszej treści odpowiedzi (bez pustego dymka).
   const lastMessage = messages[messages.length - 1];
@@ -730,7 +744,7 @@ export default function Chat({
         })}
 
         {waitingForContent && (
-          <div className="message assistant pending">Amber pisze…</div>
+          <div className="message assistant pending" role="status">{stage ? AGENT_STAGE_LABELS[stage] : "Amber pisze…"}</div>
         )}
       </div>
 

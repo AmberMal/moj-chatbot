@@ -11,15 +11,18 @@ import {
   AGENT_TOOL_CALL_LIMIT,
   AGENT_TOOL_NAMES,
   AGENT_TOOL_SOFT_LIMIT,
+  AGENT_STAGE_KEYS,
   createAgentHandler,
   describeToolResult,
+  stageForTool,
 } from "../lib/amber-agent.ts";
 import { SESSION_COOKIE, createSessionToken, isSessionValid, readCookie, sessionIdFromToken } from "./fake-auth-for-tests.mjs";
 import { AMBER_ANALYZE_INSTRUCTIONS, AMBER_CHAT_INSTRUCTIONS } from "../lib/amber-instructions.ts";
 import { AMBER_FAILURE_MESSAGES, generateAmberOutput } from "../lib/amber-output.ts";
 import { aktualnyCzas, informacjeOUrzadzeniu, sprawdzObszar } from "../lib/amber-tools.ts";
 import { IMAGE_MODEL_ID, IMAGE_TOOL_MODEL_TEXT, createImageTool } from "../lib/amber-image.ts";
-import { buildImageRequest, hasImageToolPart, isStepLimit, prepareAgentMessages, readGeneratedImagePart } from "../lib/amber-chat-client.ts";
+import { AGENT_STAGE_LABELS, buildImageRequest, formatAgentStats, hasImageToolPart, isStepLimit, prepareAgentMessages, readAgentStage, readGeneratedImagePart } from "../lib/amber-chat-client.ts";
+import { readFileSync } from "node:fs";
 import {
   AGENT_TOOL_PART_TYPES,
   HISTORY_TOOL_NAMES,
@@ -307,6 +310,37 @@ console.log("\n=== 6. mode=chat: źródła, aktualnyCzas, sprawdzObszar, limit k
   const loop = chatModel(() => [{ type: "tool-call", toolCallId: `c${Math.random()}`, toolName: "aktualnyCzas", input: "{}" }, toolCallsFinish]);
   await readChat(await handler({ model: loop }).handle(request({ mode: "chat", messages: [user("u1", "x")] })));
   check("stopWhen: isStepCount(6) – najwyżej 6 kroków modelu (lekcja 4)", loop.doStreamCalls.length === 6, `${loop.doStreamCalls.length} kroków`);
+}
+
+// 17.12: etap pracy na żywo – osobne części „data-etap” (transient), tylko klucze ze stałej listy, bez treści.
+{
+  const STAGES = ["model", "wiedza", "internet", "urzadzenie", "obszar", "profil", "obraz", "narzedzie", "sprawdzanie"];
+  const QUESTION = "Czy obsługujecie kod SW19 1AA? Mój tajny dopisek: ZIELONY-KOT";
+  const model = chatModel([
+    [{ type: "tool-call", toolCallId: "e1", toolName: "sprawdzObszar", input: JSON.stringify({ kodPocztowy: "SW19 1AA" }) }, toolCallsFinish],
+    [...textChunks("Tak, SW19 jest w naszym obszarze."), stop],
+  ]);
+  const { chunks, message, stats } = await readChat(await handler({ model }).handle(request({ mode: "chat", messages: [user("u1", QUESTION)] })));
+  const stageChunks = chunks.filter((c) => c.type === "data-etap");
+  check("Etapy: wysłane jako data-etap z transient: true", stageChunks.length >= 3 && stageChunks.every((c) => c.transient === true));
+  check("Etapy: tylko klucze ze stałej listy", stageChunks.every((c) => Object.keys(c.data).join() === "etap" && STAGES.includes(c.data.etap)));
+  check("Etapy: model → obszar → model → sprawdzanie", JSON.stringify(stageChunks.map((c) => c.data.etap)) === JSON.stringify(["model", "obszar", "model", "sprawdzanie"]), JSON.stringify(stageChunks.map((c) => c.data.etap)));
+  check("Etapy: bez treści pytania, argumentów narzędzi i odpowiedzi", !JSON.stringify(stageChunks).match(/SW19|ZIELONY|obszarze|kodPocztowy/));
+  check("Etapy: nie trafiają do wiadomości (historii rozmowy)", !message.parts.some((p) => p.type.startsWith("data-")));
+  const lastStage = chunks.lastIndexOf(stageChunks.at(-1));
+  const firstText = chunks.findIndex((c) => c.type === "text-delta");
+  check("Tekst odpowiedzi dopiero po etapie „sprawdzanie” (po filtrze)", firstText > lastStage && stageChunks.at(-1).data.etap === "sprawdzanie");
+  check("Pomiar: wyszukiwanieMs i modelMs to liczby ≥ 0", Number.isInteger(stats?.wyszukiwanieMs) && stats.wyszukiwanieMs >= 0 && Number.isInteger(stats?.modelMs) && stats.modelMs >= 0, JSON.stringify(stats));
+  check("Pomiar: opis „w tym” (części nie muszą sumować się do całości)", formatAgentStats({ stats: { kroki: 2, narzedzia: 1, czasMs: 21100, wyszukiwanieMs: 1200, modelMs: 19000 } }) === "Kroki modelu: 2 · Wywołania narzędzi: 1 · Czas łącznie: 21,1 s (w tym wyszukiwanie: 1,2 s, praca modelu: 19,0 s)");
+  check("Pomiar: starsze odpowiedzi (bez części) – sam czas łączny", formatAgentStats({ stats: { kroki: 1, narzedzia: 0, czasMs: 8400 } }) === "Kroki modelu: 1 · Wywołania narzędzi: 0 · Czas łącznie: 8,4 s");
+  const broken = new MockLanguageModelV4({ doStream: async () => { throw new Error("awaria"); } });
+  const bad = await readChat(await handler({ model: broken }).handle(request({ mode: "chat", messages: [user("u1", QUESTION)] })));
+  check("Błąd modelu: etapy nie zostają w wiadomości", !bad.message.parts.some((p) => p.type.startsWith("data-")));
+  check("Klucze etapów takie same na serwerze i w przeglądarce", JSON.stringify([...AGENT_STAGE_KEYS]) === JSON.stringify(Object.keys(AGENT_STAGE_LABELS)) && JSON.stringify([...AGENT_STAGE_KEYS]) === JSON.stringify(STAGES));
+  check("stageForTool: baza wiedzy, urządzenie, nieznane → „narzedzie”", stageForTool("searchKnowledge") === "wiedza" && stageForTool("informacjeOUrzadzeniu") === "urzadzenie" && stageForTool("kalkulator") === "narzedzie");
+  check("readAgentStage: nieznany klucz albo inny typ → null", readAgentStage({ type: "data-etap", data: { etap: "<b>x</b>" } }) === null && readAgentStage({ type: "data-inne", data: { etap: "model" } }) === null && readAgentStage({ type: "data-etap", data: { etap: "wiedza" } }) === "wiedza");
+  const chatSrc = readFileSync("app/chat.tsx", "utf8");
+  check("Czat: etap z onData (nie z message.parts) i znika po zakończeniu/błędzie/Stop", chatSrc.includes("onData: (part) =>") && chatSrc.includes("readAgentStage(part)") && /if \(!isBusy\) setStage\(null\)/.test(chatSrc) && chatSrc.includes("AGENT_STAGE_LABELS[stage]"));
 }
 
 console.log("\n=== 7. mode=chat: błędy ===");

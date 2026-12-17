@@ -1333,9 +1333,9 @@ console.log("\n=== 16. Warsztat 2 – Standard: 16 wywołań, 60 s zadania, 10 s
     const raw = await res.clone().text();
     const { message, stats } = await readChat(res);
     check("Zwykła odpowiedź: liczniki 1 krok, 0 wywołań, czas w ms", stats?.kroki === 1 && stats?.narzedzia === 0 && Number.isInteger(stats?.czasMs) && stats.czasMs >= 0, JSON.stringify(stats));
-    check("Liczniki w metadanych zakończenia (finish)", /"type":"finish".*"stats":\{"kroki":1,"narzedzia":0,"czasMs":\d+\}/.test(raw));
-    check("formatAgentStats: „Kroki modelu: 3 · Wywołania narzędzi: 2 · Czas: 8,4 s”", formatAgentStats({ stats: { kroki: 3, narzedzia: 2, czasMs: 8400 } }) === "Kroki modelu: 3 · Wywołania narzędzi: 2 · Czas: 8,4 s");
-    check("formatAgentStats: 0,3 s i 60,0 s", formatAgentStats({ stats: { kroki: 1, narzedzia: 0, czasMs: 260 } }) === "Kroki modelu: 1 · Wywołania narzędzi: 0 · Czas: 0,3 s" && formatAgentStats({ stats: { kroki: 6, narzedzia: 16, czasMs: 60000 } }) === "Kroki modelu: 6 · Wywołania narzędzi: 16 · Czas: 60,0 s");
+    check("Liczniki w metadanych zakończenia (finish)", /"type":"finish".*"stats":\{"kroki":1,"narzedzia":0,"czasMs":\d+,"wyszukiwanieMs":\d+,"modelMs":\d+\}/.test(raw));
+    check("formatAgentStats: „Kroki modelu: 3 · Wywołania narzędzi: 2 · Czas łącznie: 8,4 s”", formatAgentStats({ stats: { kroki: 3, narzedzia: 2, czasMs: 8400 } }) === "Kroki modelu: 3 · Wywołania narzędzi: 2 · Czas łącznie: 8,4 s");
+    check("formatAgentStats: 0,3 s i 60,0 s", formatAgentStats({ stats: { kroki: 1, narzedzia: 0, czasMs: 260 } }) === "Kroki modelu: 1 · Wywołania narzędzi: 0 · Czas łącznie: 0,3 s" && formatAgentStats({ stats: { kroki: 6, narzedzia: 16, czasMs: 60000 } }) === "Kroki modelu: 6 · Wywołania narzędzi: 16 · Czas łącznie: 60,0 s");
     check("formatAgentStats: brak lub złe dane → nic", formatAgentStats({}) === null && formatAgentStats(undefined) === null && formatAgentStats({ stats: { kroki: "3", narzedzia: 1, czasMs: 1 } }) === null && formatAgentStats({ stats: { kroki: -1, narzedzia: 1, czasMs: 1 } }) === null);
     const withStats = { ...message, metadata: { ...message.metadata, stats } };
     const sent = prepareAgentMessages([user("u1", "x"), withStats, user("u2", "y")]);

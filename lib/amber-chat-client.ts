@@ -190,11 +190,14 @@ export function formatAgentStats(metadata: unknown): string | null {
     | { kroki?: unknown; narzedzia?: unknown; czasMs?: unknown }
     | undefined;
   if (typeof stats !== "object" || stats === null) return null;
-  const { kroki, narzedzia, czasMs } = stats;
+  const { kroki, narzedzia, czasMs, wyszukiwanieMs, modelMs } = stats as typeof stats & { wyszukiwanieMs?: unknown; modelMs?: unknown };
   const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
   if (!isCount(kroki) || !isCount(narzedzia) || !isCount(czasMs)) return null;
-  const seconds = (czasMs / 1000).toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return `Kroki modelu: ${kroki} · Wywołania narzędzi: ${narzedzia} · Czas: ${seconds} s`;
+  const sec = (ms: number) => (ms / 1000).toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const base = `Kroki modelu: ${kroki} · Wywołania narzędzi: ${narzedzia} · Czas łącznie: ${sec(czasMs)} s`;
+  // 17.12: części czasu (mogą się nakładać i nie sumują się do całości – stąd „w tym”).
+  if (!isCount(wyszukiwanieMs) || !isCount(modelMs)) return base;
+  return `${base} (w tym wyszukiwanie: ${sec(wyszukiwanieMs)} s, praca modelu: ${sec(modelMs)} s)`;
 }
 
 // Lekcja 4, Warsztat 2 (Fast): notatka dopisywana w historii do pytania, którego zadanie przerwano przyciskiem Stop.
@@ -386,4 +389,24 @@ export function buildStepList(message: UIMessage): AgentStep[] {
 
 export function formatStepList(steps: AgentStep[]): string {
   return steps.map((s) => `${s.nr}. ${s.tools.join(", ")}`).join(" → ");
+}
+
+// 17.12: etap pracy na żywo („data-etap”, transient – nie trafia do historii). Te same klucze co AGENT_STAGE_KEYS
+// w lib/amber-agent.ts; nieznany klucz = brak etapu (zwykłe „Amber pisze…”). Napisy tylko z tej stałej listy.
+export const AGENT_STAGE_LABELS = {
+  model: "Przygotowuję odpowiedź…",
+  wiedza: "Szukam w bazie wiedzy…",
+  internet: "Szukam w internecie…",
+  urzadzenie: "Sprawdzam informacje o urządzeniu…",
+  obszar: "Sprawdzam obszar działania…",
+  profil: "Zapisuję informacje w profilu…",
+  obraz: "Tworzę obraz…",
+  narzedzie: "Korzystam z narzędzia…",
+  sprawdzanie: "Sprawdzam odpowiedź…",
+} as const;
+export type AgentStageKey = keyof typeof AGENT_STAGE_LABELS;
+export function readAgentStage(part: { type: string; data?: unknown }): AgentStageKey | null {
+  if (part.type !== "data-etap") return null;
+  const etap = (part.data as { etap?: unknown } | null | undefined)?.etap;
+  return typeof etap === "string" && Object.hasOwn(AGENT_STAGE_LABELS, etap) ? (etap as AgentStageKey) : null;
 }
